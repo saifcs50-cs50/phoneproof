@@ -7,8 +7,9 @@ A used-phone listing can say "battery 90%, genuine, no repairs" and nobody can c
 the hardware reports (battery capacity, bootloader state, real RAM and storage, display refresh rate, charging power,
 throttling, radios) and writes down the raw numbers behind every verdict, so a grade can be argued line by line.
 
-It is still early. 23 JVM unit tests cover the result rules, test ordering and grading. The diagnostics, PDF and
-signing need a phone, so only the 2 instrumented tests exercise them. There is no user interface yet: the app module
+It is still early. 25 JVM unit tests cover the result rules, test ordering, grading and PDF text fitting. The diagnostics, PDF and
+signing need a phone, so only the 2 instrumented tests exercise them
+end to end. Both passed on an Android 17 phone on 22 December 2026. There is no user interface yet: the app module
 only shows the word "PhoneProof". Guided tests that need a person (touch, buttons, camera, audio) are not written.
 See [What works](#what-works).
 
@@ -19,10 +20,10 @@ commit is so large.
 
 | Area | State |
 |---|---|
-| 13 automatic tests in `core-diagnostics`, 11 of them in a quick run (identity, bootloader/root/ROM integrity, spec verification against a catalogue, battery health, charging power, storage speed, thermal throttling, display capability, sensor inventory, cellular, Wi-Fi/Bluetooth/NFC, GPS, device age) | Written. Run on physical phones during development through the instrumented tests; not re-run for this release |
+| 13 automatic tests in `core-diagnostics`, 11 of them in a quick run (identity, bootloader/root/ROM integrity, spec verification against a catalogue, battery health, charging power, storage speed, thermal throttling, display capability, sensor inventory, cellular, Wi-Fi/Bluetooth/NFC, GPS, device age) | Written. In the instrumented run on an Android 17 phone (22 December 2026) the quick report completed 10 of its 11 tests |
 | Test framework: runner, dependency ordering, permission checks, timeouts | Written; ordering and result invariants have 11 JVM unit tests |
 | Grading engine with traceable deductions, confidence caps and per-measurement confidence | Written; 12 JVM unit tests |
-| PDF renderer (A4, pagination, charts, touch heatmap, photos) | Written; exercised only by the instrumented end-to-end test, which needs a device |
+| PDF renderer (A4, pagination, charts, touch heatmap, photos) | Written; exercised by the instrumented end-to-end test, which needs a device; only its text fitting has unit tests |
 | Report signing (EC P-256 key in the Android Keystore) and a device fingerprint | Written; the instrumented test checks that a signed report verifies and an edited one doesn't, which needs a device |
 | Device spec catalogue (`device_specs.json`, 47 models) | Partial. Only one row is marked `verified`; the rest are compiled from published specifications and the counterfeit check softens its findings for them |
 | App UI, `:feature-wizard`, `:feature-shop` | Placeholders (empty modules) |
