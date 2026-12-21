@@ -206,18 +206,13 @@ class ReportPdfRenderer(private val context: Context) {
 
         facts.forEachIndexed { index, fact ->
             val baseline = panel.top + 22f + index * rowHeight
-            writer.canvas.drawText(
-                fact.label,
-                panel.left + 12f,
-                baseline,
-                PdfTheme.text(PdfTheme.BODY, PdfTheme.INK_MUTED),
-            )
-            writer.canvas.drawText(
-                fact.value,
-                panel.right - 12f,
-                baseline,
-                PdfTheme.medium(PdfTheme.BODY, fact.color).apply { textAlign = Paint.Align.RIGHT },
-            )
+            val labelPaint = PdfTheme.text(PdfTheme.BODY, PdfTheme.INK_MUTED)
+            val valuePaint = PdfTheme.medium(PdfTheme.BODY, fact.color).apply { textAlign = Paint.Align.RIGHT }
+            writer.canvas.drawText(fact.label, panel.left + 12f, baseline, labelPaint)
+            // A long summary must not run over its label; the detail section below prints it in full.
+            val room = panel.width() - 36f - labelPaint.measureText(fact.label)
+            val value = fitToWidth(fact.value, room) { valuePaint.measureText(it) }
+            writer.canvas.drawText(value, panel.right - 12f, baseline, valuePaint)
         }
         writer.advance(panelHeight)
     }
