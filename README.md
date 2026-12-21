@@ -1,30 +1,34 @@
 # PhoneProof
 
 PhoneProof is an Android library and test harness I'm building. It runs hardware diagnostics on a second-hand
-phone, grades the result, and produces a signed PDF report that a buyer, seller or repair shop can hand over.
+phone, grades the result, and writes a PDF report that a seller can hand to a buyer.
 
 A used-phone listing can say "battery 90%, genuine, no repairs" and nobody can check it. PhoneProof measures what
 the hardware reports (battery capacity, bootloader state, real RAM and storage, display refresh rate, charging power,
 throttling, radios) and writes down the raw numbers behind every verdict, so a grade can be argued line by line.
 
-It is still early. The diagnostics, grading, PDF and signing code works and is unit-tested, but there is no user
-interface yet: the app module only shows the word "PhoneProof". Guided tests that need a person (touch, buttons,
-camera, audio) are not written. See [What works](#what-works).
+It is still early. 23 JVM unit tests cover the result rules, test ordering and grading. The diagnostics, PDF and
+signing need a phone, so only the 2 instrumented tests exercise them. There is no user interface yet: the app module
+only shows the word "PhoneProof". Guided tests that need a person (touch, buttons, camera, audio) are not written.
+See [What works](#what-works).
+
+I developed this privately from August 2026 and squashed the history when I published it, which is why the first
+commit is so large.
 
 ## What works
 
 | Area | State |
 |---|---|
-| 13 automatic tests in `core-diagnostics` (identity, bootloader/root/ROM integrity, spec verification against a catalogue, battery health, charging power, storage speed, thermal throttling, display capability, sensor inventory, cellular, Wi-Fi/Bluetooth/NFC, GPS, device age) | Written. Run on physical phones during development through the instrumented tests; not re-run for this release |
-| Test framework: runner, dependency ordering, permissions, timeouts | Written; ordering and result invariants have JVM unit tests |
-| Grading engine with traceable deductions, confidence caps and per-measurement confidence | Written; JVM unit tests |
+| 13 automatic tests in `core-diagnostics`, 11 of them in a quick run (identity, bootloader/root/ROM integrity, spec verification against a catalogue, battery health, charging power, storage speed, thermal throttling, display capability, sensor inventory, cellular, Wi-Fi/Bluetooth/NFC, GPS, device age) | Written. Run on physical phones during development through the instrumented tests; not re-run for this release |
+| Test framework: runner, dependency ordering, permission checks, timeouts | Written; ordering and result invariants have 11 JVM unit tests |
+| Grading engine with traceable deductions, confidence caps and per-measurement confidence | Written; 12 JVM unit tests |
 | PDF renderer (A4, pagination, charts, touch heatmap, photos) | Written; exercised only by the instrumented end-to-end test, which needs a device |
-| Report signing (EC P-256 key in the Android Keystore) and a device fingerprint | Written; round-trip and tamper detection checked by the instrumented test, which needs a device |
+| Report signing (EC P-256 key in the Android Keystore) and a device fingerprint | Written; the instrumented test checks that a signed report verifies and an edited one doesn't, which needs a device |
 | Device spec catalogue (`device_specs.json`, 47 models) | Partial. Only one row is marked `verified`; the rest are compiled from published specifications and the counterfeit check softens its findings for them |
 | App UI, `:feature-wizard`, `:feature-shop` | Placeholders (empty modules) |
 | Guided tests, audio loopback, camera analysis | Not started (only the `GuidedTest` / `InteractionHost` contract exists) |
 | Price matrix and shop mode | Only the data models exist; no price engine, no UI |
-| IMEI entry/check, hosted report verification, Play Integrity | Not started |
+| Checking a PDF someone sends you, key attestation, IMEI entry/check, Play Integrity | Not started |
 
 ## Rules the code enforces
 
@@ -58,8 +62,8 @@ You need a JDK 21 and the Android SDK (platform 36). Set `ANDROID_HOME`, or crea
 `./build.sh <gradle args>` does the same with `JAVA_HOME` and `ANDROID_HOME` defaulted to common macOS locations if
 you haven't set them.
 
-The instrumented tests (`app/src/androidTest`) run the full suite, grade it, sign it, render a PDF and check the
-signature on whatever phone is connected. They write a text dump and a PDF into the app's external files directory
+The instrumented tests (`app/src/androidTest`) run the 11 quick tests, grade them, sign the result, render a PDF and
+check the signature on whatever phone is connected. They write a text dump and a PDF into the app's external files directory
 on that phone.
 
 ```bash
@@ -81,26 +85,31 @@ Toolchain: Gradle 8.14.3 (wrapper), Android Gradle Plugin 8.13.2, Kotlin 2.2.21,
 
 ## Permissions, and why
 
-The manifest declares more than the current code uses, because I wrote it ahead of the guided tests. Each permission
-is requested at runtime only by the tests that need it.
+The manifest declares only what the current tests use. The runner asks for a permission through a gateway interface
+when a test needs it. The app doesn't implement that gateway yet; today only the instrumented tests grant permissions.
 
-| Permission | Used today by |
+| Permission | Used by |
 |---|---|
 | `READ_PHONE_STATE` | Cellular test: SIM slot count and state, carrier name per slot. The app never reads your phone number or contacts |
 | `ACCESS_FINE_LOCATION` | GPS test (satellite fix), and Android requires it to read cell bands and list Wi-Fi networks. Position is measured on the device and is not written into the report; only fix time, satellite counts and accuracy are |
 | `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` | Wireless test: counts paired devices to show the radio works. Names are not recorded |
 | `ACCESS_WIFI_STATE` | Wireless test: reads the number of visible networks |
 | `NFC` | Wireless test: checks whether NFC is present and switched on |
-| `ACCESS_COARSE_LOCATION`, `ACCESS_NETWORK_STATE`, `CHANGE_WIFI_STATE`, `CAMERA`, `RECORD_AUDIO`, `VIBRATE`, `USE_BIOMETRIC`, `POST_NOTIFICATIONS` | Declared for planned guided tests. No current code uses them (camera enumeration in the spec check needs no permission) |
-| `INTERNET` | Declared, but **nothing in this repository makes a network call**. The optional verification URL in a report is only text printed in the PDF. Remove this permission if you do not plan to add hosted verification |
+| `ACCESS_COARSE_LOCATION` | Nothing directly. Android 12 and later ignore a request for precise location unless this is requested with it |
+
+There is no `INTERNET` permission, so the app can't make a network call.
 
 ## What a report contains
 
 A report holds the model and build information, the measured values and verdicts (including the carrier name for
-each SIM slot and root/ROM evidence), a hardware fingerprint and the public half of the signing key. The
-fingerprint is a SHA-256 of device attributes such as model, board, SoC, screen and rounded RAM and storage, mixed
-with the report time. A report has no IMEI, serial number, advertising ID, phone number or location. Android's
-default app backup is left on.
+each SIM slot and root/ROM evidence), a fingerprint, the signature and the public half of the signing key. The PDF
+prints the results, a short code taken from the signature and the first 16 characters of the fingerprint. It
+doesn't carry the signature or the key.
+
+The fingerprint is a SHA-256 of attributes such as model, board, SoC, screen and rounded RAM and storage, mixed with
+the report time. It identifies a model and configuration, not one unit. The app adds no IMEI, serial number,
+advertising ID, phone number or location. Shop and customer details appear only if they are passed in. Android's app
+backup is turned off.
 
 ## Limits
 
@@ -109,14 +118,16 @@ default app backup is left on.
 - Root detection is best effort, and a well-hidden root can pass. A clean result only means no evidence of root was
   found.
 - The device age is an estimate from firmware dates and install times. A factory reset hides the strongest signal.
-- The signature proves a report wasn't edited and was made on the phone in your hand. Whether the phone tells the
-  truth about itself is what the measurements check.
+- The signature only detects edits to the grade, verdicts and measurements of a report the app still holds. A PDF
+  can't be verified on its own yet, so treat one you are sent like any other PDF.
+- The signing key is self-asserted. There is no key attestation, so the signature doesn't prove who made a report.
+- Two phones of the same model, RAM and storage give the same hardware fingerprint, so a report can't be tied to one
+  unit.
 
 ## Tech
 
 Kotlin, Android SDK, Jetpack Compose (placeholder UI only), kotlinx.serialization, Android Keystore, `PdfDocument`,
-[RootBeer](https://github.com/scottyab/rootbeer) (root heuristics), CameraX (declared for the camera tests that are
-not written yet). Tests use JUnit 4.
+[RootBeer](https://github.com/scottyab/rootbeer) (root heuristics). Tests use JUnit 4.
 
 ## Licence
 

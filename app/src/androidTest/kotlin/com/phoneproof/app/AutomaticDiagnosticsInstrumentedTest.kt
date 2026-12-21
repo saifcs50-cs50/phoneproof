@@ -47,8 +47,6 @@ class AutomaticDiagnosticsInstrumentedTest {
         android.Manifest.permission.ACCESS_COARSE_LOCATION,
         android.Manifest.permission.BLUETOOTH_SCAN,
         android.Manifest.permission.BLUETOOTH_CONNECT,
-        android.Manifest.permission.CAMERA,
-        android.Manifest.permission.RECORD_AUDIO,
     )
 
     private val context: Context

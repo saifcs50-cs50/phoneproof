@@ -95,7 +95,7 @@ class ReportPipelineInstrumentedTest {
         assertTrue("PDF is suspiciously small", pdf.length() > 5_000)
         assertEquals("%PDF", pdf.readBytes().take(4).toByteArray().decodeToString())
 
-        // The signature must validate against the same payload and bind to this handset.
+        // The signature must validate against the same payload and match this phone's model and configuration.
         val outcome = signer.verify(attestation, run, grade)
         Log.i(TAG, "verification outcome = $outcome")
         assertEquals(VerificationOutcome.VALID_FOR_THIS_DEVICE, outcome)

@@ -40,9 +40,10 @@ data class CustomerDetails(
 /**
  * The tamper-evidence envelope.
  *
- * [deviceFingerprint] binds the report to specific hardware and [signature] binds the whole payload
- * to this installation's key. Together they stop the trick this product exists to prevent: a seller
- * attaching somebody else's clean report to a bad phone.
+ * [signature] covers the grade, verdicts and measurements with this installation's key, and
+ * [deviceFingerprint] records the model and configuration they came from. The key is self-asserted
+ * and the fingerprint is shared by identical phones, so this detects edits to the report data. It
+ * does not prove who made the report or which unit it describes.
  */
 @Serializable
 data class ReportAttestation(
@@ -54,14 +55,14 @@ data class ReportAttestation(
     val deviceFingerprint: String,
     /** Base64 signature over the canonical payload. */
     val signature: String,
-    /** Base64 X.509 public key so a verifier can check the signature offline. */
+    /** Base64 X.509 public key that matches [signature]. Not attested, so it proves no identity. */
     val publicKey: String,
     val signatureAlgorithm: String,
     /** Optional hosted verification page. */
     val verifyUrl: String? = null,
 )
 
-/** Everything the PDF renderer and the verification screen need. */
+/** Everything the PDF renderer and signature check need. */
 @Serializable
 data class PhoneProofReport(
     val run: DiagnosticRun,

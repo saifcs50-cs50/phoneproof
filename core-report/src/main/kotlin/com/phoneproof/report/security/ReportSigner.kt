@@ -18,12 +18,16 @@ import java.security.spec.X509EncodedKeySpec
 import java.util.UUID
 
 /**
- * Signs reports with a hardware-backed key so a PDF can be proved authentic offline.
+ * Signs the grade, verdicts and measurements of a report with an EC key held in the Android
+ * Keystore, and checks that signature later.
  *
- * The threat this defends against is mundane and common: someone edits the PDF, or pairs a good
- * report with a bad phone. Obscurity would not survive contact with a motivated reseller, so the
- * payload is signed with an EC key held in the Android Keystore and the public key travels inside
- * the report; any verifier can check it without contacting a server.
+ * What this proves: a report object the app still holds has not changed since it was signed.
+ *
+ * What it does not prove:
+ * - Who signed it. The public key travels with the report and there is no key attestation yet, so
+ *   anyone can sign a made-up report with a key of their own.
+ * - Which unit was tested. [DeviceFingerprint] identifies a model and configuration.
+ * - Anything about a PDF on its own. The PDF prints a short code, not the signature or the key.
  */
 class ReportSigner(private val context: Context) {
 
@@ -56,8 +60,8 @@ class ReportSigner(private val context: Context) {
     }
 
     /**
-     * Verifies a report's signature. Returns a typed outcome rather than a bare boolean so the
-     * verification screen can explain *which* check failed.
+     * Verifies a report's signature. Returns a typed outcome rather than a bare boolean so a caller
+     * can explain *which* check failed.
      */
     fun verify(
         attestation: ReportAttestation,
@@ -98,8 +102,9 @@ class ReportSigner(private val context: Context) {
     /**
      * Deterministic serialisation of everything that must not change after signing.
      *
-     * Per-test verdicts and the measurements behind the grade are all included, so editing a single
-     * Fail to a Pass in the PDF invalidates the signature.
+     * Per-test verdicts and the measurements behind the grade are all included, so changing a single
+     * Fail to a Pass in the report data invalidates the signature. Finding texts, photos, shop
+     * branding and customer details are not covered.
      */
     internal fun canonicalPayload(
         reportId: String,
@@ -194,20 +199,21 @@ class ReportSigner(private val context: Context) {
     }
 }
 
-/** Result of checking a report against its signature and the phone in hand. */
+/** Result of checking a report against its signature and the phone running the check. */
 enum class VerificationOutcome(val title: String, val detail: String) {
     VALID_FOR_THIS_DEVICE(
-        "Verified",
-        "This report is authentic and was produced on this exact phone.",
+        "Signature matches",
+        "The report has not changed since it was signed, and it was made on this model and " +
+            "configuration. Another phone of the same kind would give the same result.",
     ),
     VALID_BUT_DIFFERENT_DEVICE(
-        "Wrong phone",
-        "The report is genuine and unmodified, but it was produced on a different handset. " +
-            "Do not accept it as evidence for the phone in your hand.",
+        "Different phone",
+        "The report has not changed since it was signed, but it was made on a different model or " +
+            "configuration. It is not evidence for this phone.",
     ),
     TAMPERED(
         "Not valid",
-        "The signature does not match the report contents. It has been edited or was not produced " +
-            "by PhoneProof.",
+        "The signature does not match the report contents. The report was changed after signing, or " +
+            "the signature is damaged.",
     ),
 }

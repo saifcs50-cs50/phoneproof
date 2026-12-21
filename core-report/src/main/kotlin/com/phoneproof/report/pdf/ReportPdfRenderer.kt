@@ -612,11 +612,9 @@ class ReportPdfRenderer(private val context: Context) {
 
         writer.spacer(6f)
         writer.paragraph(
-            "This report is cryptographically signed and bound to the specific handset it was run " +
-                "on. Open PhoneProof, choose Verify a report, and enter the code above while " +
-                "holding the phone — the app will confirm both that the report is unmodified and " +
-                "that it belongs to that exact device. A report that fails either check should not " +
-                "be trusted.",
+            "Signed on the phone that was tested. A verifier is planned. Until then this PDF cannot " +
+                "be checked on its own, and the code above only identifies the report to whoever " +
+                "ran it.",
             PdfTheme.text(PdfTheme.SMALL, PdfTheme.INK_MUTED),
         )
 

@@ -28,9 +28,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.rootbeer)
-    implementation(libs.camera.core)
-    implementation(libs.camera.camera2)
-    implementation(libs.camera.lifecycle)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)

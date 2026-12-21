@@ -10,17 +10,16 @@ import android.view.WindowManager
 import java.security.MessageDigest
 
 /**
- * Derives a stable identifier for the physical handset.
+ * Derives a stable identifier for a phone's model and configuration, not for one unit.
  *
- * The point is to bind a report to *this* phone so a seller cannot attach a clean report from a
- * different unit. Only attributes that survive a reboot and a factory reset are used, and nothing
- * personally identifying goes in: no IMEI, no serial, no advertising ID. Two identical phones of
- * the same model and configuration will legitimately produce the same hardware id, which is why the
- * per-report fingerprint also folds in the report timestamp.
+ * It catches a report from a different kind of phone. It cannot catch a report from another unit of
+ * the same model with the same RAM and storage, because both produce the same hardware id. Only
+ * attributes that survive a reboot and a factory reset are used, and nothing personally identifying
+ * goes in: no IMEI, no serial, no advertising ID.
  */
 object DeviceFingerprint {
 
-    /** Recomputable on the same device at verification time. */
+    /** Recomputable at verification time on any phone of the same model and configuration. */
     fun hardwareId(context: Context): String {
         val attributes = listOf(
             Build.MANUFACTURER,
@@ -39,13 +38,13 @@ object DeviceFingerprint {
     }
 
     /**
-     * Per-report value embedded in the PDF: the hardware id bound to the moment of issue, so an old
-     * report cannot be passed off as a fresh one.
+     * Per-report value: the hardware id mixed with the time of issue, so two reports from the same
+     * phone do not share a fingerprint. The PDF prints its first 16 characters.
      */
     fun reportFingerprint(context: Context, generatedAtEpochMs: Long): String =
         sha256("${hardwareId(context)}|$generatedAtEpochMs")
 
-    /** Recomputes the fingerprint for a report being verified against the phone in hand. */
+    /** Recomputes the fingerprint for a report being checked on the current phone. */
     fun matches(context: Context, storedFingerprint: String, generatedAtEpochMs: Long): Boolean =
         reportFingerprint(context, generatedAtEpochMs)
             .equals(storedFingerprint, ignoreCase = true)

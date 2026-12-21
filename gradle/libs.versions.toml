@@ -9,7 +9,6 @@ activityCompose = "1.9.3"
 navigationCompose = "2.8.5"
 room = "2.8.4"
 datastore = "1.1.1"
-camerax = "1.4.1"
 coroutines = "1.9.0"
 serialization = "1.7.3"
 rootbeer = "0.1.2"
@@ -38,11 +37,6 @@ room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 
 datastore-preferences = { module = "androidx.datastore:datastore-preferences", version.ref = "datastore" }
-
-camera-core = { module = "androidx.camera:camera-core", version.ref = "camerax" }
-camera-camera2 = { module = "androidx.camera:camera-camera2", version.ref = "camerax" }
-camera-lifecycle = { module = "androidx.camera:camera-lifecycle", version.ref = "camerax" }
-camera-view = { module = "androidx.camera:camera-view", version.ref = "camerax" }
 
 kotlinx-coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
