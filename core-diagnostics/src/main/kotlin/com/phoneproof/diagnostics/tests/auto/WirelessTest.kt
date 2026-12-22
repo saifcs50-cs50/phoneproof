@@ -38,7 +38,7 @@ class WirelessTest : DiagnosticTest {
         }
 
     override val permissionRationale =
-        "Scans for nearby Bluetooth devices to prove the radio transmits. Nothing is connected to or stored."
+        "Counts the Bluetooth devices this phone is paired with, to show the radio has worked. Names are not read."
 
     override suspend fun run(ctx: TestContext): TestResult {
         val pm = ctx.app.packageManager
@@ -50,8 +50,8 @@ class WirelessTest : DiagnosticTest {
         ctx.progress.update(0.15f, "Checking Wi-Fi")
         val wifi = readWifi(ctx)
 
-        ctx.progress.update(0.45f, "Scanning Bluetooth")
-        val bluetooth = scanBluetooth(ctx)
+        ctx.progress.update(0.45f, "Checking Bluetooth")
+        val bluetooth = readBluetooth(ctx)
 
         ctx.progress.update(0.85f, "Checking NFC")
         val nfc = readNfc(ctx)
@@ -80,8 +80,8 @@ class WirelessTest : DiagnosticTest {
                 add(
                     Measurement.count(
                         KEY_BT_DEVICES,
-                        "Devices found in scan",
-                        state.devicesFound.toLong(),
+                        "Paired devices",
+                        state.pairedDevices.toLong(),
                     ),
                 )
             }
@@ -126,7 +126,7 @@ class WirelessTest : DiagnosticTest {
                 add(
                     Finding(
                         Severity.INFO,
-                        "Bluetooth is switched off, so no scan was possible.",
+                        "Bluetooth is switched off, so its paired devices could not be counted.",
                         KEY_BT_ENABLED,
                     ),
                 )
@@ -146,7 +146,7 @@ class WirelessTest : DiagnosticTest {
         val summary = buildString {
             append(if (wifi?.enabled == true) "Wi-Fi ${wifi.visibleNetworks} networks" else "Wi-Fi off")
             append(" · ")
-            append(if (bluetooth?.enabled == true) "BT ${bluetooth.devicesFound} devices" else "BT off")
+            append(if (bluetooth?.enabled == true) "BT ${bluetooth.pairedDevices} devices" else "BT off")
             append(" · ")
             append(if (hasNfc) "NFC present" else "no NFC")
         }
@@ -195,20 +195,20 @@ class WirelessTest : DiagnosticTest {
         )
     }
 
-    private suspend fun scanBluetooth(ctx: TestContext): BluetoothState? {
+    private suspend fun readBluetooth(ctx: TestContext): BluetoothState? {
         val manager = ctx.app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
             ?: return null
         val adapter: BluetoothAdapter = manager.adapter ?: return null
 
         val enabled = runCatching { adapter.isEnabled }.getOrDefault(false)
-        if (!enabled) return BluetoothState(enabled = false, devicesFound = 0)
+        if (!enabled) return BluetoothState(enabled = false, pairedDevices = 0)
 
         // Bonded devices are proof the radio has worked; a live discovery needs a callback receiver
         // and user-visible time, so paired history is the cheaper and equally valid signal here.
         val bonded = runCatching { @Suppress("MissingPermission") adapter.bondedDevices.size }
             .getOrDefault(0)
 
-        return BluetoothState(enabled = true, devicesFound = bonded)
+        return BluetoothState(enabled = true, pairedDevices = bonded)
     }
 
     private fun readNfc(ctx: TestContext): Boolean? = runCatching {
@@ -223,7 +223,7 @@ class WirelessTest : DiagnosticTest {
         val visibleNetworks: Int,
     )
 
-    private data class BluetoothState(val enabled: Boolean, val devicesFound: Int)
+    private data class BluetoothState(val enabled: Boolean, val pairedDevices: Int)
 
     companion object {
         const val ID = "connectivity.wireless"

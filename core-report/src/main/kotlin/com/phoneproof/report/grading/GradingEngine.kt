@@ -50,16 +50,16 @@ class GradingEngine(private val config: GradingConfig = GradingConfig.DEFAULT) {
         config.capFor(confidence)?.let { cap ->
             if (grade.ordinal < cap.maxGrade.ordinal) {
                 grade = cap.maxGrade
-                cappedBy = "Only ${Math.round(confidence * 100)}% of the checks completed, so the " +
-                    "grade is capped at ${cap.maxGrade.letter}. Run the remaining tests — the " +
-                    "untested areas are where a buyer's risk sits."
+                cappedBy = "This run covered ${Math.round(confidence * 100)}% of what the grade looks at, so " +
+                    "the best it can give is ${cap.maxGrade.letter}. Check the other areas by hand " +
+                    "before you buy."
             }
         }
 
         if (config.integrityFailureIsFatal && hasFatalIntegrityFailure(run)) {
             grade = Grade.F
-            cappedBy = "An integrity check failed outright — bootloader unlocked, rooted, or " +
-                "non-stock firmware. This overrides every other result."
+            cappedBy = "An integrity check failed: the bootloader is unlocked, the phone is rooted, or the " +
+                "firmware isn't stock. This overrides every other result."
         }
 
         return GradeResult(
