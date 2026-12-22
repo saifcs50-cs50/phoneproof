@@ -43,7 +43,7 @@ class SensorInventoryTest : DiagnosticTest {
                 findings = listOf(
                     Finding(
                         Severity.CRITICAL,
-                        "The device reports zero sensors. On a real phone this is impossible — " +
+                        "The device reports zero sensors. On a real phone this is impossible: " +
                             "expect a heavily modified ROM or an emulator.",
                         KEY_TOTAL,
                     ),
@@ -62,7 +62,7 @@ class SensorInventoryTest : DiagnosticTest {
                     "Sensor list",
                     sensors
                         .sortedBy { it.name }
-                        .map { MeasuredValue.Table.Row(it.name, it.vendor.orEmpty().ifBlank { "—" }) },
+                        .map { MeasuredValue.Table.Row(it.name, it.vendor.orEmpty().ifBlank { "Unknown" }) },
                 ),
             )
             ESSENTIAL_SENSORS.forEach { expected ->
@@ -99,12 +99,12 @@ class SensorInventoryTest : DiagnosticTest {
                 message = if (!haveReference) {
                     "${absent.label} is not present. PhoneProof has no reference specification for " +
                         "${android.os.Build.MODEL}, so it cannot tell whether this model shipped " +
-                        "without one — which is common on budget handsets — or whether it has " +
+                        "without one (common on budget handsets) or whether it has " +
                         "failed. Add this model to the catalogue to turn this into a real check."
                 } else when (absent.type) {
                     Sensor.TYPE_PROXIMITY ->
                         "No proximity sensor. Either this model uses a virtual proximity solution, " +
-                            "or a replacement screen was fitted without reconnecting it — the screen " +
+                            "or a replacement screen was fitted without reconnecting it: the screen " +
                             "will then stay lit against your ear during calls."
 
                     Sensor.TYPE_GYROSCOPE ->
@@ -113,7 +113,7 @@ class SensorInventoryTest : DiagnosticTest {
                             "stabilisation and most games."
 
                     Sensor.TYPE_MAGNETIC_FIELD ->
-                        "No magnetometer — the compass will not work in navigation apps."
+                        "No magnetometer: the compass will not work in navigation apps."
 
                     else -> "${absent.label} is not present on this device."
                 },

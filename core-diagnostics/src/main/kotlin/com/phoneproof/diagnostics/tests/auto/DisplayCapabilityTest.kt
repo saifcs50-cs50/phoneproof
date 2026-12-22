@@ -87,7 +87,7 @@ class DisplayCapabilityTest : DiagnosticTest {
                         note = if (foreground) {
                             "from Choreographer frame callbacks"
                         } else {
-                            "indicative only — the app was not in the foreground, and Android " +
+                            "indicative only: the app was not in the foreground, and Android " +
                                 "drives vsync at 60 Hz for background windows regardless of the panel"
                         },
                     ),

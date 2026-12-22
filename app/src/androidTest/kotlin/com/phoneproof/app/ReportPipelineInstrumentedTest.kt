@@ -83,7 +83,7 @@ class ReportPipelineInstrumentedTest {
                 phone = "+1 555 0100",
                 technicianName = "Counter 1",
             ),
-            customer = CustomerDetails(name = "Walk-in customer", phone = "—"),
+            customer = CustomerDetails(name = "Walk-in customer", phone = ""),
         )
 
         val outputDir = context.getExternalFilesDir(null) ?: context.filesDir
@@ -115,7 +115,7 @@ class ReportPipelineInstrumentedTest {
                 if (record.testId == "battery.health") {
                     record.copy(
                         result = com.phoneproof.diagnostics.model.TestResult.Pass(
-                            summary = "100% — perfect battery",
+                            summary = "100%: perfect battery",
                             measurements = listOf(
                                 com.phoneproof.diagnostics.model.Measurement
                                     .number("battery.health_pct", "Health", 100.0),

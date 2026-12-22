@@ -55,7 +55,7 @@ class GpsTest : DiagnosticTest {
             )
         }
 
-        ctx.progress.update(0.05f, "Waiting for satellites — best near a window")
+        ctx.progress.update(0.05f, "Waiting for satellites (best near a window)")
 
         val outcome = withTimeoutOrNull(FIX_TIMEOUT_MS) {
             acquireFix(ctx, manager)
@@ -72,7 +72,7 @@ class GpsTest : DiagnosticTest {
                     Finding(
                         Severity.MAJOR,
                         "GPS did not acquire a fix in ${FIX_TIMEOUT_MS / 1000} seconds. Retry outdoors " +
-                            "before concluding — but indoors-only failure plus a low satellite count " +
+                            "before concluding, but indoors-only failure plus a low satellite count " +
                             "usually means antenna damage.",
                         KEY_FIX_ACQUIRED,
                     ),

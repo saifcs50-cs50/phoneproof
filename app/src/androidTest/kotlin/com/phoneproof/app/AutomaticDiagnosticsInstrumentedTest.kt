@@ -77,7 +77,7 @@ class AutomaticDiagnosticsInstrumentedTest {
 
         assertTrue("Runner produced no records", run.records.isNotEmpty())
         assertTrue(
-            "No test produced real evidence — the suite is not functioning",
+            "No test produced real evidence: the suite is not functioning",
             run.executedCount > 0,
         )
     }

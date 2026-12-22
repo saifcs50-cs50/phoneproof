@@ -17,6 +17,13 @@ import com.phoneproof.diagnostics.model.TestResult
 import com.phoneproof.diagnostics.util.Sysfs
 import kotlinx.coroutines.delay
 
+/** The one-line battery result. A low confidence figure is worded as an estimate. */
+internal fun batteryHealthSummary(percent: Double, confidence: MeasurementConfidence): String = when (confidence) {
+    MeasurementConfidence.CONTRADICTED -> "Not reliably measurable on this device"
+    MeasurementConfidence.LOW -> "about ${percent.toInt()}% (estimate)"
+    else -> "${percent.toInt()}% of factory capacity (${confidence.label.lowercase()} confidence)"
+}
+
 /**
  * Estimates remaining battery capacity as a percentage of the factory design capacity.
  *
@@ -132,7 +139,7 @@ class BatteryHealthTest(
                     Finding(
                         Severity.MAJOR,
                         "Battery holds only ${estimate.healthPercent.toInt()}% of its factory " +
-                            "capacity. Budget for a replacement — this is a normal, quantifiable " +
+                            "capacity. Budget for a replacement: this is a normal, quantifiable " +
                             "price deduction, not a defect to argue about.",
                         KEY_HEALTH_PCT,
                     ),
@@ -153,7 +160,7 @@ class BatteryHealthTest(
                     add(
                         Finding(
                             Severity.MINOR,
-                            "$cycles charge cycles recorded — heavy use for a second-hand handset.",
+                            "$cycles charge cycles recorded: heavy use for a second-hand handset.",
                             KEY_CYCLES,
                         ),
                     )
@@ -165,7 +172,7 @@ class BatteryHealthTest(
                     add(
                         Finding(
                             Severity.MINOR,
-                            "Battery is ${temp.toInt()} °C before any load — check for a swollen " +
+                            "Battery is ${temp.toInt()} °C before any load: check for a swollen " +
                                 "cell or a background process cooking the phone.",
                             KEY_TEMPERATURE,
                         ),
@@ -187,7 +194,7 @@ class BatteryHealthTest(
                 add(
                     Finding(
                         Severity.INFO,
-                        "Low confidence figure — ${estimate.confidenceReason}. Treat it as " +
+                        "Low confidence figure: ${estimate.confidenceReason}. Treat it as " +
                             "indicative and re-test between 30% and 80% charge.",
                         KEY_CONFIDENCE,
                     ),
@@ -195,12 +202,7 @@ class BatteryHealthTest(
             }
         }
 
-        val summary = if (estimate.implausible) {
-            "Not reliably measurable on this device"
-        } else {
-            "${estimate.healthPercent.toInt()}% of factory capacity " +
-                "(${estimate.confidence.label.lowercase()} confidence)"
-        }
+        val summary = batteryHealthSummary(estimate.healthPercent, estimate.confidence)
 
         return when {
             estimate.implausible -> TestResult.Warn(summary, measurements, findings)
@@ -283,7 +285,7 @@ class BatteryHealthTest(
         return estimate.copy(
             confidence = MeasurementConfidence.CONTRADICTED,
             confidenceReason = "the computed figure (${estimate.healthPercent.toInt()}%) contradicts " +
-                "the recorded $cycles charge cycles — a cell this lightly used cannot be this worn, " +
+                "the recorded $cycles charge cycles (a cell this lightly used cannot be this worn), " +
                 "so this device's charge counter or design capacity is unreliable",
         )
     }
@@ -523,7 +525,7 @@ class BatteryHealthTest(
         if (powerProfile != null) {
             return DesignCapacity(
                 capacityMah = powerProfile,
-                source = "PowerProfile platform value — nothing available to check it against",
+                source = "PowerProfile platform value: nothing available to check it against",
                 confidence = MeasurementConfidence.LOW,
                 caveat = "the factory capacity came from PowerProfile, which on some builds " +
                     "reports a generic platform default rather than this phone's cell",

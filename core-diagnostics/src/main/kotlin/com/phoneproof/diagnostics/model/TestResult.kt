@@ -50,7 +50,7 @@ sealed interface TestResult {
     ) : Executed {
         init {
             require(measurements.isNotEmpty()) {
-                "Pass requires at least one measurement — a verdict without evidence is not allowed"
+                "Pass requires at least one measurement: a verdict without evidence is not allowed"
             }
             require(findings.none { it.severity == Severity.CRITICAL || it.severity == Severity.MAJOR }) {
                 "Pass cannot carry a MAJOR or CRITICAL finding; use Warn or Fail"
@@ -67,7 +67,7 @@ sealed interface TestResult {
     ) : Executed {
         init {
             require(measurements.isNotEmpty()) {
-                "Warn requires at least one measurement — a verdict without evidence is not allowed"
+                "Warn requires at least one measurement: a verdict without evidence is not allowed"
             }
         }
     }
@@ -81,7 +81,7 @@ sealed interface TestResult {
     ) : Executed {
         init {
             require(measurements.isNotEmpty()) {
-                "Fail requires at least one measurement — a verdict without evidence is not allowed"
+                "Fail requires at least one measurement: a verdict without evidence is not allowed"
             }
         }
     }

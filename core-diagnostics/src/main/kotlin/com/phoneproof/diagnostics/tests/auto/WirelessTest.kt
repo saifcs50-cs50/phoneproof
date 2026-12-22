@@ -94,7 +94,7 @@ class WirelessTest : DiagnosticTest {
 
         val findings = buildList {
             if (!hasWifi) {
-                add(Finding(Severity.CRITICAL, "No Wi-Fi hardware reported — extremely unusual for a phone.", KEY_WIFI_PRESENT))
+                add(Finding(Severity.CRITICAL, "No Wi-Fi hardware reported: extremely unusual for a phone.", KEY_WIFI_PRESENT))
             } else if (wifi?.enabled == false) {
                 add(
                     Finding(

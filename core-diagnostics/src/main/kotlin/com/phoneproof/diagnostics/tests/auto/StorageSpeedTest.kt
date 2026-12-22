@@ -50,7 +50,7 @@ class StorageSpeedTest(
         if (payload < MIN_PAYLOAD_BYTES) {
             return@withContext TestResult.Skipped(
                 SkipReason.PRECONDITION_NOT_MET,
-                "Only ${free / 1_000_000} MB free — need at least " +
+                "Only ${free / 1_000_000} MB free; need at least " +
                     "${(MIN_PAYLOAD_BYTES + SAFETY_MARGIN_BYTES) / 1_000_000} MB to benchmark safely",
             )
         }
@@ -81,7 +81,7 @@ class StorageSpeedTest(
                     unit = "MB/s",
                     expected = "800+ on recent flagships, 200+ on budget phones",
                     note = if (readIsCacheInfluenced) {
-                        "upper bound only — the OS served part of this from RAM, so it overstates the flash"
+                        "upper bound only: the OS served part of this from RAM, so it overstates the flash"
                     } else {
                         null
                     },
@@ -102,7 +102,7 @@ class StorageSpeedTest(
                         Finding(
                             Severity.MAJOR,
                             "Sequential write of ${format(writeMbps)} MB/s is below what any healthy " +
-                                "phone should manage. Worn flash or a nearly full partition — both " +
+                                "phone should manage. Worn flash or a nearly full partition, both " +
                                 "make the phone feel slow no matter how often it is reset.",
                             KEY_SEQ_WRITE,
                         ),

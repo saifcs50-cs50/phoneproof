@@ -80,7 +80,7 @@ class ReportPdfRenderer(private val context: Context) {
         if (!report.customer.isEmpty) {
             writer.spacer(8f)
             writer.line(
-                "Customer: ${report.customer.name}  ${report.customer.phone}".trim(),
+                customerLine(report.customer.name, report.customer.phone),
                 PdfTheme.text(PdfTheme.SMALL, PdfTheme.INK_MUTED),
             )
         }
@@ -170,7 +170,7 @@ class ReportPdfRenderer(private val context: Context) {
 
             // Coverage bar: the honest counterweight to the letter grade.
             canvas.drawText(
-                "Checks completed",
+                "Coverage, by grade weight",
                 textLeft,
                 top + 60f,
                 PdfTheme.text(PdfTheme.SMALL, PdfTheme.INK_MUTED),
@@ -231,7 +231,8 @@ class ReportPdfRenderer(private val context: Context) {
         }
 
         run.record("battery.health")?.let { record ->
-            add(Fact("Battery health", record.result.summary, verdictColor(record.result)))
+            val color = if (isBatteryEstimate(record.result)) PdfTheme.INK else verdictColor(record.result)
+            add(Fact("Battery health", record.result.summary, color))
         }
 
         run.record("integrity.counterfeit")?.let { record ->
@@ -464,7 +465,7 @@ class ReportPdfRenderer(private val context: Context) {
             val series = measurement.value as MeasuredValue.Series
             writer.spacer(6f)
             writer.line(
-                "${record.title} — ${measurement.label}",
+                "${record.title}: ${measurement.label}",
                 PdfTheme.medium(PdfTheme.SMALL, PdfTheme.INK),
             )
             writer.drawInPlace(CHART_HEIGHT) { canvas, top ->
@@ -483,7 +484,7 @@ class ReportPdfRenderer(private val context: Context) {
             val grid = measurement.value as MeasuredValue.Grid
             writer.spacer(8f)
             writer.line(
-                "${record.title} — ${measurement.label}",
+                "${record.title}: ${measurement.label}",
                 PdfTheme.medium(PdfTheme.SMALL, PdfTheme.INK),
             )
             writer.line(

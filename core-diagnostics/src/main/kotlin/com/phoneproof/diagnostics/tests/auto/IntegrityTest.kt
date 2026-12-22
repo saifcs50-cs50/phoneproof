@@ -90,7 +90,7 @@ class IntegrityTest : DiagnosticTest {
                 LockState.UNLOCKED -> add(
                     Finding(
                         Severity.CRITICAL,
-                        "Bootloader is UNLOCKED. The system software can have been modified — " +
+                        "Bootloader is UNLOCKED. The system software can have been modified: " +
                             "banking and payment apps will refuse to run, and the phone is worth " +
                             "significantly less. Do not accept a seller's claim that this is harmless.",
                         KEY_BOOTLOADER_LOCKED,
@@ -113,7 +113,7 @@ class IntegrityTest : DiagnosticTest {
                 add(
                     Finding(
                         Severity.CRITICAL,
-                        "Verified boot reports '${boot.verifiedBootState}' instead of 'green' — " +
+                        "Verified boot reports '${boot.verifiedBootState}' instead of 'green': " +
                             "the boot chain is not intact.",
                         KEY_BOOT_STATE,
                     ),
@@ -148,7 +148,7 @@ class IntegrityTest : DiagnosticTest {
                 add(
                     Finding(
                         Severity.MAJOR,
-                        "SELinux is $selinux rather than Enforcing — a strong sign the system has " +
+                        "SELinux is $selinux instead of Enforcing, a strong sign the system has " +
                             "been tampered with.",
                         KEY_SELINUX,
                     ),

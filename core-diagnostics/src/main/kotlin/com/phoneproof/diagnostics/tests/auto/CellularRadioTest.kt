@@ -160,7 +160,7 @@ class CellularRadioTest : DiagnosticTest {
                     Finding(
                         Severity.MINOR,
                         "Signal is weak at $signalDbm dBm. Re-test elsewhere before blaming the " +
-                            "antenna — but a phone that is always weak often has a damaged one.",
+                            "antenna, but a phone that is always weak often has a damaged one.",
                         KEY_SIGNAL,
                     ),
                 )

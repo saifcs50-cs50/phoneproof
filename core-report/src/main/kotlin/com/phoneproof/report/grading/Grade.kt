@@ -6,12 +6,14 @@ import kotlinx.serialization.Serializable
 
 /** Overall letter grade shown on the report badge. */
 @Serializable
-enum class Grade(val letter: String, val label: String, val minimumScore: Int) {
-    A("A", "Excellent", 90),
-    B("B", "Good", 80),
-    C("C", "Fair", 65),
-    D("D", "Poor", 50),
-    F("F", "Failed", 0);
+enum class Grade(val letter: String, val minimumScore: Int) {
+    A("A", 90),
+    B("B", 80),
+    C("C", 65),
+    D("D", 50),
+    F("F", 0);
+
+    val label: String get() = "Grade $letter"
 
     companion object {
         fun forScore(score: Double): Grade =

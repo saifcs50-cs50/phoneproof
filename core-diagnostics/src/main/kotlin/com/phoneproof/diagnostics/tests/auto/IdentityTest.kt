@@ -122,7 +122,7 @@ class IdentityTest : DiagnosticTest {
 
     private fun socNote(): String? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) null
-        else "Read from /proc/cpuinfo — Build.SOC_MODEL needs Android 12+"
+        else "Read from /proc/cpuinfo: Build.SOC_MODEL needs Android 12+"
 
     /** Parses the `Hardware` line out of /proc/cpuinfo for pre-Android-12 devices. */
     private fun cpuInfoHardware(): String? = Sysfs.readText("/proc/cpuinfo")
@@ -159,9 +159,9 @@ class IdentityTest : DiagnosticTest {
         }.getOrNull() ?: return null
         val monthsOld = ((System.currentTimeMillis() - parsed.time) / MILLIS_PER_MONTH).toInt()
         return when {
-            monthsOld <= 6 -> "Current — patched within the last 6 months"
+            monthsOld <= 6 -> "Current: patched within the last 6 months"
             monthsOld <= 18 -> "$monthsOld months old"
-            else -> "$monthsOld months old — this device is no longer receiving updates"
+            else -> "$monthsOld months old: this device is no longer receiving updates"
         }
     }
 

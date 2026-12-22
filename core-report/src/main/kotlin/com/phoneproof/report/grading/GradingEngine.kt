@@ -136,7 +136,7 @@ class GradingEngine(private val config: GradingConfig = GradingConfig.DEFAULT) {
             testId = record.testId,
             points = points,
             reason = if (factor < 1.0) {
-                "$reason — scored at ${Math.round(factor * 100)}% of the usual " +
+                "$reason: scored at ${Math.round(factor * 100)}% of the usual " +
                     "${Math.round(rawPoints)} points because the measurement behind it is " +
                     "${confidence.label.lowercase()} confidence"
             } else {
