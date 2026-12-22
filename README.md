@@ -1,5 +1,7 @@
 # PhoneProof
 
+[![test](https://github.com/saifcs50-cs50/phoneproof/actions/workflows/test.yml/badge.svg)](https://github.com/saifcs50-cs50/phoneproof/actions/workflows/test.yml)
+
 PhoneProof is an Android library and test harness I'm building. It runs hardware diagnostics on a second-hand
 phone, grades the result, and writes a PDF report that a seller can hand to a buyer.
 
