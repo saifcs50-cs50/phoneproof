@@ -59,7 +59,7 @@ class GradingEngine(private val config: GradingConfig = GradingConfig.DEFAULT) {
         if (config.integrityFailureIsFatal && hasFatalIntegrityFailure(run)) {
             grade = Grade.F
             cappedBy = "An integrity check failed: the bootloader is unlocked, the phone is rooted, or the " +
-                "firmware isn't stock. This overrides every other result."
+                "phone's own startup check failed. This overrides every other result."
         }
 
         return GradeResult(

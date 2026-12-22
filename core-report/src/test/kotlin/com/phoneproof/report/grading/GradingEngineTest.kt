@@ -13,6 +13,7 @@ import com.phoneproof.diagnostics.model.TestRecord
 import com.phoneproof.diagnostics.model.TestResult
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -80,6 +81,22 @@ class GradingEngineTest {
         assertEquals(Grade.F, result.grade)
         assertNotNull(result.cappedBy)
         assertTrue(result.cappedBy!!.contains("integrity", ignoreCase = true))
+    }
+
+    @Test
+    fun `firmware that is not stock costs points but does not override the grade`() {
+        val result = engine.grade(runOf(integrityFailure(Severity.MAJOR), passRecord("sensors.inventory", Category.SENSORS)))
+
+        assertNotEquals(Grade.F, result.grade)
+        assertEquals(false, result.cappedBy.orEmpty().contains("overrides"))
+    }
+
+    @Test
+    fun `the override names only causes that trigger it`() {
+        val result = engine.grade(runOf(integrityFailure(Severity.CRITICAL)))
+
+        assertEquals(Grade.F, result.grade)
+        assertEquals(false, result.cappedBy.orEmpty().contains("stock"))
     }
 
     @Test
@@ -400,6 +417,20 @@ class GradingEngineTest {
             } else {
                 measurements.toList()
             },
+        ),
+        startedAtEpochMs = 0,
+        durationMs = 10,
+        guided = false,
+    )
+
+    private fun integrityFailure(severity: Severity) = TestRecord(
+        testId = "integrity.bootloader_root",
+        title = "Integrity",
+        category = Category.INTEGRITY,
+        result = TestResult.Fail(
+            summary = "Integrity failed",
+            measurements = listOf(Measurement.flag("integrity.stock_rom", "Stock firmware", false)),
+            findings = listOf(Finding(severity, "Integrity finding")),
         ),
         startedAtEpochMs = 0,
         durationMs = 10,

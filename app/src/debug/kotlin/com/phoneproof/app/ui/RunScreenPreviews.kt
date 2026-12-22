@@ -39,8 +39,8 @@ private val everyStatus = listOf(
 
 private val capped = RunSummary(
     grade = Grade.F, score = 61, coveragePercent = 52, ranCount = 3, totalCount = 6,
-    capReason = "An integrity check failed: the bootloader is unlocked, the phone is rooted, or the firmware " +
-        "isn't stock. This overrides every other result.",
+    capReason = "An integrity check failed: the bootloader is unlocked, the phone is rooted, or the phone's " +
+        "own startup check failed. This overrides every other result.",
     notCovered = listOf("Touchscreen", "Audio", "Cameras", "Connectivity"),
 )
 
