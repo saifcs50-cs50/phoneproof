@@ -25,8 +25,8 @@ import kotlin.system.measureNanoTime
  *
  * Worn eMMC and UFS degrade long before they fail outright, and the symptom the owner notices is
  * "the phone got slow", which sellers attribute to software. Numbers here separate a tired flash
- * chip from a full one, and the write path is fsync'd so the figure reflects the device rather than
- * the page cache.
+ * chip from a full one, and the write path is fsync'd so the write figure reflects the flash,
+ * not the page cache.
  */
 class StorageSpeedTest(
     private val payloadBytes: Long = DEFAULT_PAYLOAD_BYTES,
@@ -242,8 +242,8 @@ class StorageSpeedTest(
      * reads back at memory speed. Touching a ballast buffer sized against *available* memory evicts
      * some of it, which is the most an unprivileged process can do.
      *
-     * This is deliberately best-effort: rather than pretend it is sufficient, the caller checks the
-     * result with [looksCacheInfluenced] and labels the number instead of publishing a fiction.
+     * This is best-effort and may not be enough, so the caller checks the result with
+     * [looksCacheInfluenced] and labels the number.
      */
     private fun evictPageCache(ctx: TestContext) {
         runCatching {
@@ -266,17 +266,17 @@ class StorageSpeedTest(
 
     /**
      * A read that massively outruns the fsync'd write, and exceeds any shipping flash controller,
-     * is the page cache rather than the device. We report the number but say so.
+     * is coming from the page cache. The number is reported with a note saying so.
      */
     private fun looksCacheInfluenced(readMbps: Double, writeMbps: Double): Boolean =
         readMbps > CACHE_SUSPICION_MBPS && readMbps > writeMbps * CACHE_SUSPICION_RATIO
 
     /**
-     * Describes the throughput actually measured rather than naming a storage technology.
+     * Describes the measured throughput without naming a storage technology.
      *
      * Android does not expose whether the phone has UFS or eMMC, so inferring "UFS 3.x" from a
-     * benchmark number states a guess as a fact, and a budget phone writing 323 MB/s would be
-     * labelled a flagship. Performance is what was measured, so performance is what is reported.
+     * benchmark number would be a guess, and a budget phone writing 323 MB/s would be
+     * labelled a flagship. Only the measured performance is reported.
      */
     private fun classify(writeMbps: Double, readMbps: Double, readSuspect: Boolean): String {
         val trustedRead = if (readSuspect) 0.0 else readMbps

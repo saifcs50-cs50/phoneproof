@@ -22,7 +22,7 @@ data class GradingConfig(
      * A run that skipped the touchscreen, cameras and speakers must not be able to present as an A
      * no matter how well the automatic tests went; the untested half of the phone is exactly where
      * a buyer's money is at risk. Automatic-only runs land near 0.69 coverage and are therefore
-     * capped at B, which is honest rather than punitive.
+     * capped at B.
      */
     val confidenceCaps: List<ConfidenceCap> = DEFAULT_CONFIDENCE_CAPS,
     /**
@@ -51,7 +51,7 @@ data class GradingConfig(
 
     companion object {
         /**
-         * Boundaries are set against real coverage arithmetic rather than round numbers: the
+         * Boundaries come from the coverage arithmetic: the
          * automatic-only suite covers 69% of the weighted checks, so the middle rung sits at 0.65
          * to let a clean quick run reach B while still denying it an A.
          */
@@ -62,8 +62,8 @@ data class GradingConfig(
         )
 
         /**
-         * Defaults reflect resale reality rather than engineering purity: integrity and battery
-         * move the price most, and a dead pixel matters less than an unlocked bootloader.
+         * Weights follow what changes the resale price: integrity and battery
+         * move it most, and a dead pixel matters less than an unlocked bootloader.
          */
         val DEFAULT_WEIGHTS: Map<Category, Double> = mapOf(
             Category.INTEGRITY to 20.0,
@@ -84,7 +84,7 @@ data class GradingConfig(
          * Medium is the ordinary path for most measurements on most handsets; a fuel-gauge
          * extrapolation at a sane charge level is how battery health is normally obtained, so it
          * is not penalised. Low keeps a quarter of the deduction: the phone may genuinely be worn
-         * and ignoring that outright would be as dishonest as over-charging for it. Contradicted
+         * so ignoring it would be wrong too. Contradicted
          * scores nothing, because the test that produced the number has already disproved it.
          */
         val DEFAULT_CONFIDENCE_FACTORS: Map<MeasurementConfidence, Double> = mapOf(

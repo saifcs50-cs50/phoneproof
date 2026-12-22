@@ -60,7 +60,7 @@ class ReportSigner(private val context: Context) {
     }
 
     /**
-     * Verifies a report's signature. Returns a typed outcome rather than a bare boolean so a caller
+     * Verifies a report's signature. Returns a typed outcome so a caller
      * can explain *which* check failed.
      */
     fun verify(

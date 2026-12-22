@@ -90,7 +90,7 @@ object ChartRenderer {
     }
 
     /**
-     * Touch coverage heatmap. Uncovered cells are drawn solid red rather than merely tinted, since
+     * Touch coverage heatmap. Uncovered cells are drawn solid red, since
      * a dead zone is the single most consequential thing this grid can reveal.
      */
     fun drawTouchHeatmap(

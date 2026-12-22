@@ -35,7 +35,7 @@ data class Measurement(
     /**
      * Restates this measurement at a different confidence, optionally recording why.
      *
-     * A copy helper rather than a parameter on every factory: confidence is usually decided after
+     * A copy helper, because confidence is usually decided after
      * the value is built, once the test has cross-checked it against something else.
      */
     fun withConfidence(confidence: MeasurementConfidence, reason: String? = null): Measurement =
@@ -99,7 +99,7 @@ sealed interface MeasuredValue {
         override val display: String get() = if (value) "Yes" else "No"
     }
 
-    /** Time series, e.g. thermal samples. Charted in the PDF rather than printed. */
+    /** Time series, e.g. thermal samples. Charted in the PDF. */
     @Serializable
     data class Series(val values: List<Double>) : MeasuredValue {
         override val display: String
@@ -137,7 +137,7 @@ sealed interface MeasuredValue {
 /**
  * Trust level a test attaches to one of its own measurements.
  *
- * The distinction that matters commercially is between [LOW] and [CONTRADICTED]. A low-confidence
+ * [LOW] and [CONTRADICTED] are priced differently. A low-confidence
  * number is still the best available estimate and may be worth a reduced deduction; a contradicted
  * one has been disproved by another measurement from the same test and must never cost the seller
  * money, only be reported as unmeasurable.

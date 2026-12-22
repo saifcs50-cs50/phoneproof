@@ -28,8 +28,8 @@ internal fun batteryHealthSummary(percent: Double, confidence: MeasurementConfid
  * Estimates remaining battery capacity as a percentage of the factory design capacity.
  *
  * There is no single API that works across OEMs, so this walks a fallback chain and always reports
- * which method produced the number and how much to trust it. That transparency matters: battery is
- * the most common reason a second-hand price is disputed, and an unlabelled "87%" is worthless.
+ * which method produced the number and how much to trust it. Battery health is often
+ * disputed in a second-hand sale, so a bare "87%" is not enough.
  *
  * Chain, best first:
  *  1. the platform state-of-health property (Android 15+, and only on devices that populate it);
@@ -272,8 +272,8 @@ class BatteryHealthTest(
      * Cells degrade with use, so a battery cannot be half-dead after a few dozen cycles. When the
      * two disagree, the fuel-gauge arithmetic is the suspect; several MediaTek platforms report a
      * charge counter that does not correspond to true coulombs, and the design capacity from
-     * PowerProfile can be a platform default rather than the real cell. Rather than accuse a
-     * healthy phone, the estimate is demoted to low confidence and says why.
+     * PowerProfile can be a platform default instead of the real cell. In that case the estimate
+     * is marked as contradicted and says why, so a healthy phone is not failed.
      */
     private fun sanityCheck(estimate: Estimate, snapshot: Snapshot): Estimate {
         if (estimate.method == HealthMethod.PLATFORM_API) return estimate
@@ -323,7 +323,7 @@ class BatteryHealthTest(
     /**
      * `BATTERY_PROPERTY_STATE_OF_HEALTH` is not exposed in the public SDK even on API 36, so it is
      * read by its documented constant id. An implausible value means the device does not implement
-     * it and we fall through rather than reporting a fabricated number.
+     * it and the next method is tried.
      */
     private fun platformStateOfHealth(manager: BatteryManager): Int? {
         if (Build.VERSION.SDK_INT < 35) return null
@@ -462,9 +462,9 @@ class BatteryHealthTest(
     /**
      * Picks the most trustworthy factory capacity available, and says how much to trust it.
      *
-     * Order matters commercially. `PowerProfile` used to sit second here, which was wrong: it
+     * The order affects the price. `PowerProfile` used to sit second here, which was wrong: it
      * returned an identical capacity on two unrelated test phones, so at least one of those was a
-     * compiled-in platform default rather than that phone's real cell. A capacity that
+     * compiled-in platform default, not that phone's real cell. A capacity that
      * is too high inflates the apparent wear and costs the seller money, so PowerProfile is now
      * used only when something corroborates it, or when nothing else exists, and in that last case
      * it is marked low confidence so the health figure it produces cannot drive a confident verdict.
@@ -528,7 +528,7 @@ class BatteryHealthTest(
                 source = "PowerProfile platform value: nothing available to check it against",
                 confidence = MeasurementConfidence.LOW,
                 caveat = "the factory capacity came from PowerProfile, which on some builds " +
-                    "reports a generic platform default rather than this phone's cell",
+                    "reports a generic platform default instead of this phone's cell",
             )
         }
 
@@ -537,8 +537,7 @@ class BatteryHealthTest(
 
     /**
      * `com.android.internal.os.PowerProfile` holds the design capacity the OEM compiled in. It is a
-     * non-SDK interface and is blocked on newer releases, so failure here is expected rather than
-     * exceptional.
+     * non-SDK interface and is blocked on newer releases, so failure here is expected.
      */
     private fun powerProfileCapacity(context: Context): Double? = runCatching {
         val clazz = Class.forName("com.android.internal.os.PowerProfile")

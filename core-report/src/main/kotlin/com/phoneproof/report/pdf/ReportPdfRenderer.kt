@@ -27,8 +27,7 @@ import java.util.Locale
  * Renders a [PhoneProofReport] to a branded PDF.
  *
  * Page one is built to work as a WhatsApp thumbnail: grade badge, device name and shop name are
- * oversized on purpose, because that preview is what makes someone open the file. Everything after
- * it is the evidence: raw measured values, per-test findings, charts and photos.
+ * large so they can be read in that preview. The rest of the report is the evidence: raw measured values, per-test findings, charts and photos.
  */
 class ReportPdfRenderer(private val context: Context) {
 
@@ -168,7 +167,7 @@ class ReportPdfRenderer(private val context: Context) {
                 PdfTheme.text(PdfTheme.BODY, PdfTheme.INK_MUTED),
             )
 
-            // Coverage bar: the honest counterweight to the letter grade.
+            // Coverage bar: how much of the grade is backed by a test that ran.
             canvas.drawText(
                 "Coverage, by grade weight",
                 textLeft,

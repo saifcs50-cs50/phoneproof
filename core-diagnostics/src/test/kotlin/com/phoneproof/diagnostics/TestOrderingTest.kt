@@ -39,7 +39,7 @@ class TestOrderingTest {
     }
 
     @Test
-    fun `unknown dependency is ignored rather than fatal`() {
+    fun `unknown dependency is ignored`() {
         val test = FakeTest("counterfeit", dependsOn = listOf("does-not-exist"))
         assertEquals(listOf("counterfeit"), TestOrdering.order(listOf(test)).map { it.id })
     }

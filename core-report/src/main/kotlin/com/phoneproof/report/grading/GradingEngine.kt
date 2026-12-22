@@ -149,7 +149,7 @@ class GradingEngine(private val config: GradingConfig = GradingConfig.DEFAULT) {
     }
 
     /**
-     * Some measurements deserve a proportional deduction rather than a step change. Battery health
+     * Some measurements get a proportional deduction instead of a fixed step. Battery health
      * is the clearest case: 84% and 60% are both "worn", but they are not the same money.
      */
     private fun graduatedDeductions(record: TestRecord): List<Deduction> = buildList {

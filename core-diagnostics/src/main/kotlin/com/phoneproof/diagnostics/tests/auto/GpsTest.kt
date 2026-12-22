@@ -26,7 +26,7 @@ import kotlin.coroutines.resume
  *
  * GPS failure is usually antenna damage from a drop or a careless repair. A phone that sees plenty
  * of satellites but never fixes is a different fault from one that sees none at all, so both
- * numbers are reported rather than a bare pass/fail.
+ * numbers are reported.
  */
 class GpsTest : DiagnosticTest {
 

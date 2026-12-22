@@ -86,7 +86,7 @@ class PdfPageWriter(private val document: PdfDocument) {
         val layout = buildLayout(text, paint, maxWidth)
 
         // A paragraph taller than a page cannot be reserved whole; draw it from a fresh page and
-        // accept the overflow rather than looping forever.
+        // accept the overflow, which avoids an endless loop.
         if (layout.height + leading > usableHeight()) {
             newPage()
         } else {

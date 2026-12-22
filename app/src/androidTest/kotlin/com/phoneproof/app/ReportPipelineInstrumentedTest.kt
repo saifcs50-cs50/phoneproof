@@ -102,7 +102,7 @@ class ReportPipelineInstrumentedTest {
 
         // Tampering with any verdict must break the signature.
         //
-        // The forged record carries its own measurements rather than reusing the real ones. An
+        // The forged record carries its own measurements. An
         // earlier version copied them across, which meant that on a phone whose battery already
         // passed, the "tampered" payload was byte-identical to the original and the test asserted
         // nothing. The marker guarantees the signed payload really changes.

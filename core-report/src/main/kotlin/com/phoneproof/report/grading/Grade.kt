@@ -24,9 +24,8 @@ enum class Grade(val letter: String, val minimumScore: Int) {
 /**
  * One itemised, traceable score reduction.
  *
- * Every deduction names the test and, where there is one, the exact measurement it came from. That
- * is the whole point of the grading engine: a shop must be able to justify its offer line by line
- * when the customer pushes back.
+ * Every deduction names the test and, where there is one, the exact measurement it came from, so a
+ * shop can justify its offer line by line.
  */
 @Serializable
 data class Deduction(

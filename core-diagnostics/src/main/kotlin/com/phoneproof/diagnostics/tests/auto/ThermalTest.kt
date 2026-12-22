@@ -199,7 +199,7 @@ class ThermalTest(
 
     /**
      * A fixed mixed integer/float kernel. It deliberately avoids allocation so the measurement
-     * tracks CPU clock behaviour rather than garbage collection.
+     * tracks CPU clock behaviour, not garbage collection.
      */
     private fun burn(deadlineMs: Long): Double {
         var operations = 0.0

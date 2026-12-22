@@ -7,7 +7,7 @@ package com.phoneproof.diagnostics.model
  * Implementations must never return [TestResult.Pass] speculatively: if the measurement could not
  * be taken, return [TestResult.Unsupported] with the concrete reason (missing sysfs node, API level,
  * absent hardware). Throwing is also safe; the runner converts an exception into a
- * [TestResult.Skipped] with [SkipReason.ERROR] rather than letting a run die.
+ * [TestResult.Skipped] with [SkipReason.ERROR] and the run continues.
  */
 interface DiagnosticTest {
     /** Stable identifier, e.g. `battery.health`. Persisted in reports; never change it. */

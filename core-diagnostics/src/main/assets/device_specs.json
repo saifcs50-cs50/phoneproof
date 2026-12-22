@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated_at": "2026-08-24",
-  "source": "PhoneProof seed catalogue. Entries with \"verified\": false are compiled from published manufacturer specifications but have not been confirmed against physical hardware, so a mismatch may be a catalogue error rather than a counterfeit. Correct or extend this file via Shop settings; camera counts are MINIMUMS (the app checks measured >= expected) because OEMs expose fewer logical cameras to apps than they market.",
+  "source": "PhoneProof seed catalogue. Entries with \"verified\": false are compiled from published manufacturer specifications but have not been confirmed against physical hardware, so a mismatch may be a catalogue error, not a counterfeit. camera counts are MINIMUMS (the app checks measured >= expected) because OEMs expose fewer logical cameras to apps than they market.",
   "devices": [
     {
       "model": "SM-S928B",

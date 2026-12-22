@@ -64,8 +64,8 @@ class CellularRadioTest : DiagnosticTest {
         val networkType = runCatching { networkTypeLabel(telephony.dataNetworkType) }
             .getOrDefault("Unknown")
 
-        // Cell identity needs location permission; without it we still report everything else
-        // rather than skipping a test that has plenty of other value.
+        // Cell identity needs location permission; without it the test still
+        // reports everything else.
         val locationGranted = ctx.permissions.isGranted(Manifest.permission.ACCESS_FINE_LOCATION) ||
             ctx.permissions.request(
                 Manifest.permission.ACCESS_FINE_LOCATION,

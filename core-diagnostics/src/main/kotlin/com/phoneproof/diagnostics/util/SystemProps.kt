@@ -9,7 +9,7 @@ import java.io.BufferedReader
  * `android.os.SystemProperties` is hidden API and is increasingly blocked by the non-SDK interface
  * restrictions, so this tries reflection first and falls back to executing `getprop`, which stays
  * available to ordinary apps. Both paths can fail on a hardened OEM build; callers must treat a
- * null return as "cannot know" and report Unsupported rather than assuming a value.
+ * null return as "cannot know" and report Unsupported without assuming a value.
  */
 object SystemProps {
 

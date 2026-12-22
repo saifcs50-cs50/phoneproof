@@ -124,7 +124,7 @@ class ChargingTest : DiagnosticTest {
                 Finding(
                     Severity.INFO,
                     "Measured with the charger and cable currently attached. A slow result can be " +
-                        "the accessory rather than the phone.",
+                        "the accessory, not the phone.",
                     KEY_PEAK_WATTS,
                 ),
             )

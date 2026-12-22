@@ -194,7 +194,7 @@ class DisplayCapabilityTest : DiagnosticTest {
     }
 
     /**
-     * Uses the median frame interval rather than the mean: a single dropped frame during startup
+     * Uses the median frame interval, because a single dropped frame during startup
      * would otherwise drag the average down and produce a false throttling claim.
      */
     private fun computeHz(timestamps: List<Long>): Double? {

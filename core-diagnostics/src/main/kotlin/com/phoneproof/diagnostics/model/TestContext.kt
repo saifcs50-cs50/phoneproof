@@ -3,8 +3,8 @@ package com.phoneproof.diagnostics.model
 import android.content.Context
 
 /**
- * Everything a test is allowed to reach for. Passing this explicitly (rather than letting tests grab
- * singletons) is what makes each test unit-testable with a fake host.
+ * Everything a test is allowed to reach for. Passing this explicitly, with no singletons,
+ * is what makes each test unit-testable with a fake host.
  */
 class TestContext(
     val app: Context,

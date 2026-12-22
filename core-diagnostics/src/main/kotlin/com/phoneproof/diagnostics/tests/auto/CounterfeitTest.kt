@@ -146,7 +146,7 @@ class CounterfeitTest : DiagnosticTest {
                     Finding(
                         Severity.INFO,
                         "The reference row for this model has not been human-verified, so a mismatch " +
-                            "may be a catalogue error rather than a fake phone.",
+                            "may be a catalogue error, not a fake phone.",
                         KEY_REFERENCE_VERIFIED,
                     ),
                 )
