@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -36,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.phoneproof.app.R
 import com.phoneproof.app.run.CheckRow
@@ -84,6 +87,7 @@ internal fun CheckItem(
                 Icon(
                     if (isExpanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                     contentDescription = null,
+                    modifier = Modifier.height(titleLineHeight()),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -147,8 +151,13 @@ private fun ReadingValue(value: String, align: TextAlign = TextAlign.Start) = Te
 )
 
 @Composable
+private fun titleLineHeight(): Dp =
+    with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.lineHeight.toDp() }
+
+@Composable
 private fun StatusIcon(status: CheckStatus) {
-    Box(Modifier.size(24.dp), contentAlignment = Alignment.Center) {
+    // As tall as the title's first line, so the icon stays level with it at any font size.
+    Box(Modifier.width(24.dp).height(titleLineHeight()), contentAlignment = Alignment.Center) {
         if (status == CheckStatus.RUNNING) {
             CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.5.dp)
         } else {

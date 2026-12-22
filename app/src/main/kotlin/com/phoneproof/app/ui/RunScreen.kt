@@ -5,8 +5,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -30,20 +33,24 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import com.phoneproof.app.R
@@ -83,10 +90,29 @@ fun RunScreen(
             }
         },
     ) { innerPadding ->
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        // Side insets go outside the width limit, as in the bottom bar, so both keep the same edges.
+        val direction = LocalLayoutDirection.current
+        Box(
+            Modifier
+                .fillMaxSize()
+                .padding(
+                    start = innerPadding.calculateStartPadding(direction),
+                    end = innerPadding.calculateEndPadding(direction),
+                ),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             // A new phase starts at the top with its own scroll position and nothing expanded.
             key(state::class) {
-                CheckList(state, deviceName, actions, Modifier.widthIn(max = MAX_CONTENT_WIDTH), innerPadding)
+                CheckList(
+                    state,
+                    deviceName,
+                    actions,
+                    Modifier.widthIn(max = MAX_CONTENT_WIDTH),
+                    PaddingValues(
+                        top = innerPadding.calculateTopPadding(),
+                        bottom = innerPadding.calculateBottomPadding(),
+                    ),
+                )
             }
         }
     }
@@ -184,7 +210,24 @@ private fun StartButton(onStart: () -> Unit) {
 
 @Composable
 private fun RunningControls(state: RunUiState.Running, onStop: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Stacked, the controls would cover half of a phone held sideways.
+    val isShort = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() } < SHORT_WINDOW
+    if (isShort) {
+        Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
+            RunningPosition(state, Modifier.weight(1f))
+            StopButton(state.isStopping, onStop)
+        }
+    } else {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            RunningPosition(state)
+            StopButton(state.isStopping, onStop, Modifier.fillMaxWidth())
+        }
+    }
+}
+
+@Composable
+private fun RunningPosition(state: RunUiState.Running, modifier: Modifier = Modifier) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }) {
             Text(
                 stringResource(R.string.running_position, state.position, state.total),
@@ -202,11 +245,16 @@ private fun RunningControls(state: RunUiState.Running, onStop: () -> Unit) {
             modifier = Modifier.fillMaxWidth(),
             trackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
         )
-        OutlinedButton(
-            onClick = onStop,
-            enabled = !state.isStopping,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) { Text(stringResource(if (state.isStopping) R.string.stopping else R.string.stop)) }
+    }
+}
+
+@Composable
+private fun StopButton(isStopping: Boolean, onStop: () -> Unit, modifier: Modifier = Modifier) {
+    OutlinedButton(onClick = onStop, enabled = !isStopping, modifier = modifier.heightIn(min = 48.dp)) {
+        Text(
+            stringResource(if (isStopping) R.string.stopping else R.string.stop),
+            textAlign = TextAlign.Center,
+        )
     }
 }
 
@@ -232,4 +280,5 @@ private fun PermissionDialog(request: PermissionRequest, actions: RunActions) {
 }
 
 private val MAX_CONTENT_WIDTH = 600.dp
+private val SHORT_WINDOW = 480.dp
 private const val ROWS_KEPT_ABOVE_CURRENT = 2
