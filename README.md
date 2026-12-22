@@ -18,9 +18,9 @@ Both screenshots are from an Android 15 emulator, which is why the firmware chec
 
 It is still early. The app has one screen: it runs the automatic checks, shows each result as it arrives, grades the
 phone and shares the PDF. Guided tests that need a person (touch, buttons, camera, audio) are not written.
-67 JVM unit tests cover the result rules, test ordering, timeouts, device age, grading, PDF text fitting and the
-screen's state logic. The diagnostics, PDF and signing need a device, so only the 2 instrumented tests exercise them
-end to end.
+81 JVM unit tests cover the result rules, test ordering, timeouts, device age, the spec catalogue, grading, the
+signed payload, parts of the PDF's wording and the screen's state logic. The diagnostics, PDF drawing and Keystore
+signing need a device, so only the 2 instrumented tests exercise them end to end.
 
 What was checked where, on 22 December 2026:
 
@@ -42,10 +42,10 @@ commit is so large.
 | 13 automatic tests in `core-diagnostics`, 11 of them in a quick run (identity, bootloader/root/ROM integrity, spec verification against a catalogue, battery health, charging power, storage speed, thermal throttling, display capability, sensor inventory, cellular, Wi-Fi/Bluetooth/NFC, GPS, device age) | Written. In the instrumented run on an Android 17 phone (22 December 2026) the quick report completed 10 of its 11 tests. One of those 10 was the old device-age estimate, which has since been replaced |
 | Test framework: runner, dependency ordering, permission checks, timeouts | Written; 17 JVM unit tests cover ordering, result invariants and the timeout, whose clock stops while a permission question is open |
 | Device age | Reported as bounds, not an estimate: the oldest app install gives a minimum and the model's launch year a maximum. Android hides most other apps' install dates, so "can't tell" is a common answer. It never affects the grade. 9 JVM unit tests |
-| Grading engine with traceable deductions, confidence caps and per-measurement confidence | Written; 14 JVM unit tests |
-| PDF renderer (A4, pagination, charts, touch heatmap, photos) | Written; exercised by the instrumented end-to-end test, which needs a device; only its text fitting has unit tests |
-| Report signing (EC P-256 key in the Android Keystore) and a device fingerprint | Written; the instrumented test checks that a signed report verifies and an edited one doesn't, which needs a device |
-| Device spec catalogue (`device_specs.json`, 47 models) | Partial. Only one row is marked `verified`; the rest are compiled from published specifications and the counterfeit check softens its findings for them |
+| Grading engine with traceable deductions, confidence caps and per-measurement confidence | Written; 15 JVM unit tests |
+| PDF renderer (A4, pagination, charts, touch heatmap, photos) | Written; exercised by the instrumented end-to-end test, which needs a device; only its text fitting and some wording have unit tests |
+| Report signing (EC P-256 key in the Android Keystore) and a device fingerprint | Written; the instrumented test checks that a signed report verifies and an edited one doesn't, which needs a device; the text that gets signed has 3 JVM unit tests |
+| Device spec catalogue (`device_specs.json`, 47 models) | Partial. Only one row is marked `verified`; the rest are compiled from published specifications and the counterfeit check softens its findings for them. 3 JVM unit tests check that it parses and has no duplicate models |
 | Run screen in `app`: live results, permission questions, stop, grade, PDF sharing | Written; 25 JVM unit tests cover its state logic, and I checked the layout by hand on an emulator |
 | `:feature-wizard`, `:feature-shop` | Placeholders (empty modules) |
 | Guided tests, audio loopback, camera analysis | Not started (only the `GuidedTest` / `InteractionHost` contract exists) |
