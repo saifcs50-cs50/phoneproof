@@ -2,17 +2,34 @@
 
 [![test](https://github.com/saifcs50-cs50/phoneproof/actions/workflows/test.yml/badge.svg)](https://github.com/saifcs50-cs50/phoneproof/actions/workflows/test.yml)
 
-PhoneProof is an Android library and test harness I'm building. It runs hardware diagnostics on a second-hand
+PhoneProof is an Android app I'm building. It runs hardware diagnostics on a second-hand
 phone, grades the result, and writes a PDF report that a seller can hand to a buyer.
 
 A used-phone listing can say "battery 90%, genuine, no repairs" and nobody can check it. PhoneProof measures what
 the hardware reports (battery capacity, bootloader state, real RAM and storage, display refresh rate, charging power,
 throttling, radios) and writes down the raw numbers behind every verdict, so a grade can be argued line by line.
 
-It is still early. 25 JVM unit tests cover the result rules, test ordering, grading and PDF text fitting. The diagnostics, PDF and
-signing need a phone, so only the 2 instrumented tests exercise them
-end to end. Both passed on an Android 17 phone on 22 December 2026. There is no user interface yet: the app module
-only shows the word "PhoneProof". Guided tests that need a person (touch, buttons, camera, audio) are not written.
+<p>
+<img src="docs/run-screen-running.png" width="270" alt="The Run screen during a run: finished checks with their results, the current one, and a Stop button">
+<img src="docs/run-screen-done.png" width="270" alt="The Run screen after a run: grade C, 76 out of 100, what was not covered, Share PDF, and the result of each check">
+</p>
+
+Both screenshots are from an Android 15 emulator, which is why the firmware check fails.
+
+It is still early. The app has one screen: it runs the automatic checks, shows each result as it arrives, grades the
+phone and shares the PDF. Guided tests that need a person (touch, buttons, camera, audio) are not written.
+67 JVM unit tests cover the result rules, test ordering, timeouts, device age, grading, PDF text fitting and the
+screen's state logic. The diagnostics, PDF and signing need a device, so only the 2 instrumented tests exercise them
+end to end.
+
+What was checked where, on 22 December 2026:
+
+- **On a phone:** the 2 instrumented tests passed on an Android 17 phone. That was before the Run screen existed and
+  before the device-age change below. The screen itself has not been run on a phone yet.
+- **On an Android 15 emulator:** the current code. Both instrumented tests passed. I also went through the Run
+  screen by hand in light and dark, at 200% font size and in landscape, with permissions allowed and refused, and ran
+  the minified release build once.
+
 See [What works](#what-works).
 
 I developed this privately from August 2026 and squashed the history when I published it, which is why the first
@@ -22,13 +39,15 @@ commit is so large.
 
 | Area | State |
 |---|---|
-| 13 automatic tests in `core-diagnostics`, 11 of them in a quick run (identity, bootloader/root/ROM integrity, spec verification against a catalogue, battery health, charging power, storage speed, thermal throttling, display capability, sensor inventory, cellular, Wi-Fi/Bluetooth/NFC, GPS, device age) | Written. In the instrumented run on an Android 17 phone (22 December 2026) the quick report completed 10 of its 11 tests |
-| Test framework: runner, dependency ordering, permission checks, timeouts | Written; ordering and result invariants have 11 JVM unit tests |
-| Grading engine with traceable deductions, confidence caps and per-measurement confidence | Written; 12 JVM unit tests |
+| 13 automatic tests in `core-diagnostics`, 11 of them in a quick run (identity, bootloader/root/ROM integrity, spec verification against a catalogue, battery health, charging power, storage speed, thermal throttling, display capability, sensor inventory, cellular, Wi-Fi/Bluetooth/NFC, GPS, device age) | Written. In the instrumented run on an Android 17 phone (22 December 2026) the quick report completed 10 of its 11 tests. One of those 10 was the old device-age estimate, which has since been replaced |
+| Test framework: runner, dependency ordering, permission checks, timeouts | Written; 17 JVM unit tests cover ordering, result invariants and the timeout, whose clock stops while a permission question is open |
+| Device age | Reported as bounds, not an estimate: the oldest app install gives a minimum and the model's launch year a maximum. Android hides most other apps' install dates, so "can't tell" is a common answer. It never affects the grade. 9 JVM unit tests |
+| Grading engine with traceable deductions, confidence caps and per-measurement confidence | Written; 14 JVM unit tests |
 | PDF renderer (A4, pagination, charts, touch heatmap, photos) | Written; exercised by the instrumented end-to-end test, which needs a device; only its text fitting has unit tests |
 | Report signing (EC P-256 key in the Android Keystore) and a device fingerprint | Written; the instrumented test checks that a signed report verifies and an edited one doesn't, which needs a device |
 | Device spec catalogue (`device_specs.json`, 47 models) | Partial. Only one row is marked `verified`; the rest are compiled from published specifications and the counterfeit check softens its findings for them |
-| App UI, `:feature-wizard`, `:feature-shop` | Placeholders (empty modules) |
+| Run screen in `app`: live results, permission questions, stop, grade, PDF sharing | Written; 25 JVM unit tests cover its state logic, and I checked the layout by hand on an emulator |
+| `:feature-wizard`, `:feature-shop` | Placeholders (empty modules) |
 | Guided tests, audio loopback, camera analysis | Not started (only the `GuidedTest` / `InteractionHost` contract exists) |
 | Price matrix and shop mode | Only the data models exist; no price engine, no UI |
 | Checking a PDF someone sends you, key attestation, IMEI entry/check, Play Integrity | Not started |
@@ -59,7 +78,7 @@ You need a JDK 21 and the Android SDK (platform 36). Set `ANDROID_HOME`, or crea
 
 ```bash
 ./gradlew test                   # JVM unit tests, no device needed
-./gradlew :app:assembleDebug     # builds the (placeholder) app
+./gradlew :app:assembleDebug     # builds the app
 ```
 
 `./build.sh <gradle args>` does the same with `JAVA_HOME` and `ANDROID_HOME` defaulted to common macOS locations if
@@ -83,13 +102,14 @@ Toolchain: Gradle 8.14.3 (wrapper), Android Gradle Plugin 8.13.2, Kotlin 2.2.21,
 |---|---|
 | `core-diagnostics` | Test framework, the 13 automatic tests, the device spec catalogue |
 | `core-report` | Grading engine, PDF renderer, signing and device fingerprint |
-| `app` | Manifest, placeholder activity, the instrumented tests |
+| `app` | The Run screen, permission questions, PDF sharing, the instrumented tests |
 | `feature-wizard`, `feature-shop` | Empty placeholders for the guided-test wizard and shop mode |
 
 ## Permissions, and why
 
 The manifest declares only what the current tests use. The runner asks for a permission through a gateway interface
-when a test needs it. The app doesn't implement that gateway yet; today only the instrumented tests grant permissions.
+when a test needs it. The app answers with a dialog that says what the check reads and why, then opens Android's own
+question. Saying no skips that check and the run carries on; the app doesn't ask for the same thing twice in one run.
 
 | Permission | Used by |
 |---|---|
@@ -120,7 +140,8 @@ backup is turned off.
   phone, and the tests then report "unsupported" or lower their confidence.
 - Root detection is best effort, and a well-hidden root can pass. A clean result only means no evidence of root was
   found.
-- The device age is an estimate from firmware dates and install times. A factory reset hides the strongest signal.
+- The device age is a range at best, and often "can't tell". A factory reset removes the old installs that give the
+  minimum.
 - The signature only detects edits to the grade, verdicts and measurements of a report the app still holds. A PDF
   can't be verified on its own yet, so treat one you are sent like any other PDF.
 - The signing key is self-asserted. There is no key attestation, so the signature doesn't prove who made a report.
