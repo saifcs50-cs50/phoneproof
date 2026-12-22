@@ -10,8 +10,8 @@ import java.io.File
  * Loads [DeviceSpec] rows from the bundled asset, with an optional override file in app storage so
  * a shop can update the catalogue without shipping a new APK.
  *
- * A missing entry is normal and never fatal: tests that depend on it degrade to Unsupported rather
- * than guessing, because a wrong "expected" figure would produce a false counterfeit accusation.
+ * A missing entry is normal and never fatal: tests that depend on it degrade to Unsupported instead of
+ * guessing, because a wrong "expected" figure would produce a false counterfeit accusation.
  */
 class DeviceSpecCatalog private constructor(private val specs: List<DeviceSpec>) {
 
@@ -54,9 +54,12 @@ class DeviceSpecCatalog private constructor(private val specs: List<DeviceSpec>)
             return DeviceSpecCatalog(merged)
         }
 
+        internal fun parse(text: String): List<DeviceSpec> =
+            json.decodeFromString<DeviceSpecFile>(text).devices
+
         private fun readAsset(context: Context): List<DeviceSpec> = runCatching {
             context.assets.open(ASSET_NAME).bufferedReader().use { it.readText() }
-                .let { json.decodeFromString<DeviceSpecFile>(it).devices }
+                .let(::parse)
         }.getOrElse {
             Log.w(TAG, "bundled catalogue unreadable: ${it.message}")
             emptyList()
@@ -65,7 +68,7 @@ class DeviceSpecCatalog private constructor(private val specs: List<DeviceSpec>)
         private fun readOverride(context: Context): List<DeviceSpec> = runCatching {
             val file = File(context.filesDir, OVERRIDE_FILE_NAME)
             if (!file.exists()) return emptyList()
-            json.decodeFromString<DeviceSpecFile>(file.readText()).devices
+            parse(file.readText())
         }.getOrElse {
             Log.w(TAG, "override catalogue unreadable: ${it.message}")
             emptyList()

@@ -5,7 +5,6 @@ import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.phoneproof.diagnostics.model.DiagnosticRun
-import com.phoneproof.diagnostics.model.TestResult
 import com.phoneproof.report.grading.GradeResult
 import com.phoneproof.report.model.ReportAttestation
 import java.security.KeyPairGenerator
@@ -97,49 +96,6 @@ class ReportSigner(private val context: Context) {
 
         return if (deviceMatches) VerificationOutcome.VALID_FOR_THIS_DEVICE
         else VerificationOutcome.VALID_BUT_DIFFERENT_DEVICE
-    }
-
-    /**
-     * Deterministic serialisation of everything that must not change after signing.
-     *
-     * Per-test verdicts and the measurements behind the grade are all included, so changing a single
-     * Fail to a Pass in the report data invalidates the signature. Finding texts, photos, shop
-     * branding and customer details are not covered.
-     */
-    internal fun canonicalPayload(
-        reportId: String,
-        generatedAtEpochMs: Long,
-        fingerprint: String,
-        run: DiagnosticRun,
-        grade: GradeResult,
-    ): String = buildString {
-        append("phoneproof.v1\n")
-        append("report=").append(reportId).append('\n')
-        append("generated=").append(generatedAtEpochMs).append('\n')
-        append("fingerprint=").append(fingerprint).append('\n')
-        append("runId=").append(run.runId).append('\n')
-        append("mode=").append(run.mode.name).append('\n')
-        append("depth=").append(run.depth.name).append('\n')
-        append("grade=").append(grade.grade.letter).append('\n')
-        append("score=").append(Math.round(grade.score)).append('\n')
-        append("confidence=").append(grade.confidencePercent).append('\n')
-
-        run.records.sortedBy { it.testId }.forEach { record ->
-            append("test:").append(record.testId).append('=')
-            append(
-                when (record.result) {
-                    is TestResult.Pass -> "PASS"
-                    is TestResult.Warn -> "WARN"
-                    is TestResult.Fail -> "FAIL"
-                    is TestResult.Skipped -> "SKIP"
-                    is TestResult.Unsupported -> "UNSUPPORTED"
-                },
-            )
-            record.measurements.sortedBy { it.key }.forEach { measurement ->
-                append(';').append(measurement.key).append(':').append(measurement.value.display)
-            }
-            append('\n')
-        }
     }
 
     private fun sign(payload: String, privateKey: PrivateKey): String {
