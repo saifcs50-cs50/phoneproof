@@ -14,11 +14,9 @@ import com.phoneproof.diagnostics.model.TestRecord
 import com.phoneproof.diagnostics.model.TestResult
 import android.content.Context
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.withTimeout
 import java.util.UUID
 
 /** Live state of a run, consumed by the wizard UI. */
@@ -47,7 +45,8 @@ data class RunProgress(
  *    to a dispatched test;
  *  - a thrown exception becomes [SkipReason.ERROR], never a Pass, and never kills the run;
  *  - a missing permission becomes [SkipReason.PERMISSION_DENIED] before the test body executes;
- *  - a test that overruns its timeout becomes [SkipReason.TIMED_OUT].
+ *  - a test that overruns its timeout becomes [SkipReason.TIMED_OUT]. Time spent waiting for an
+ *    answer to a permission question doesn't count.
  */
 class DiagnosticRunner(
     private val app: Context,
@@ -118,9 +117,10 @@ class DiagnosticRunner(
                     "Needs ${denied.substringAfterLast('.')} permission",
                 )
             } else {
+                val isAsking = MutableStateFlow(false)
                 val ctx = TestContext(
                     app = app,
-                    permissions = permissions,
+                    permissions = AskingGate(permissions, isAsking),
                     interaction = interaction,
                     progress = ProgressSink { fraction, message ->
                         _progress.value = _progress.value.copy(
@@ -132,10 +132,9 @@ class DiagnosticRunner(
                     artifacts = artifacts,
                     recordLookup = { completed[it] },
                 )
-                withTimeout(timeoutFor(test)) { test.run(ctx) }
+                withPausableTimeout(timeoutFor(test), isAsking) { test.run(ctx) }
+                    ?: TestResult.Skipped(SkipReason.TIMED_OUT, "Exceeded ${timeoutFor(test) / 1000}s budget")
             }
-        } catch (timeout: TimeoutCancellationException) {
-            TestResult.Skipped(SkipReason.TIMED_OUT, "Exceeded ${timeoutFor(test) / 1000}s budget")
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (error: Throwable) {
@@ -160,6 +159,23 @@ class DiagnosticRunner(
     private fun timeoutFor(test: DiagnosticTest): Long =
         if (test.requiresUserAction) GUIDED_TIMEOUT_MS
         else maxOf(test.estimatedDurationMs * 3, AUTOMATIC_MIN_TIMEOUT_MS)
+
+    /** Passes requests on, and marks the time a question is open. */
+    private class AskingGate(
+        private val gate: PermissionGate,
+        private val isAsking: MutableStateFlow<Boolean>,
+    ) : PermissionGate {
+        override fun isGranted(permission: String): Boolean = gate.isGranted(permission)
+
+        override suspend fun request(permission: String, rationale: String?): Boolean {
+            isAsking.value = true
+            return try {
+                gate.request(permission, rationale)
+            } finally {
+                isAsking.value = false
+            }
+        }
+    }
 
     private companion object {
         const val GUIDED_TIMEOUT_MS = 5 * 60_000L
