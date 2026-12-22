@@ -1,3 +1,49 @@
 <resources>
     <string name="app_name">PhoneProof</string>
+
+    <string name="intro">Checks this phone\'s hardware, grades it and writes a PDF report you can share.</string>
+    <string name="intro_limits">It can\'t check touch, speakers, cameras or buttons yet. The app has no internet access, so nothing leaves this phone unless you share it.</string>
+    <string name="long_checks_title">Add GPS and heat checks</string>
+    <string name="long_checks_text">Needs location and about 2 more minutes. GPS works best outdoors.</string>
+    <string name="checks_heading">What it checks</string>
+    <string name="run_checks">Run checks</string>
+    <string name="notice_stopped">Run stopped. Nothing was saved.</string>
+    <string name="notice_failed">The run failed before it finished, so there are no results. Try again.</string>
+
+    <string name="running_title">Checking this phone</string>
+    <string name="running_hint">Keep the app open until it finishes.</string>
+    <string name="running_position">Check %1$d of %2$d</string>
+    <string name="stop">Stop</string>
+    <string name="stopping">Stopping after this step</string>
+
+    <string name="permission_title">Allow %1$s?</string>
+    <string name="permission_skip_note">If you say no, the run carries on without it.</string>
+    <string name="permission_continue">Continue</string>
+    <string name="permission_skip">Don\'t allow</string>
+
+    <string name="grade_description">Grade %1$s</string>
+    <string name="score">%1$d out of 100</string>
+    <string name="ran_count">%1$d of %2$d checks gave a result</string>
+    <string name="coverage">Coverage: %1$d%%</string>
+    <string name="not_covered">Not covered: %1$s</string>
+    <string name="no_grade_title">No grade</string>
+    <string name="no_grade_text">None of the checks gave a result, so there is nothing to grade or put in a report.</string>
+    <string name="results_heading">Results</string>
+    <string name="share_pdf">Share PDF</string>
+    <string name="preparing_pdf">Writing PDF</string>
+    <string name="report_failed">The PDF couldn\'t be written. Your results are still here, so you can try again.</string>
+    <string name="new_check">New check</string>
+    <string name="refused_text">You turned down a permission. Start a new check to be asked again, or allow it in settings.</string>
+    <string name="open_settings">Open app settings</string>
+
+    <string name="status_running">Checking</string>
+    <string name="status_waiting">Not run yet</string>
+    <string name="status_passed">Passed</string>
+    <string name="status_warning">Worth a look</string>
+    <string name="status_failed">Failed</string>
+    <string name="status_skipped">Skipped</string>
+    <string name="status_not_available">Not available</string>
+    <string name="status_error">No result</string>
+    <string name="show_details">Show details</string>
+    <string name="hide_details">Hide details</string>
 </resources>
