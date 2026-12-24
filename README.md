@@ -26,9 +26,10 @@ What was checked where, on 22 December 2026:
 
 - **On a phone:** the 2 instrumented tests passed on an Android 17 phone. That was before the Run screen existed and
   before the device-age change below. The screen itself has not been run on a phone yet.
-- **On an Android 15 emulator:** the current code. Both instrumented tests passed. I also went through the Run
-  screen by hand in light and dark, at 200% font size and in landscape, with permissions allowed and refused, and ran
-  the minified release build once.
+- **On an Android 15 emulator:** both instrumented tests passed on the current code, and the minified release build
+  loaded the catalogue and started a run, which I stopped at its first permission question. I went through the Run
+  screen by hand (light and dark, 200% font size, landscape, permissions allowed and refused) before the latest
+  wording changes, not after them.
 
 See [What works](#what-works).
 
