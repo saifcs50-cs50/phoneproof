@@ -113,12 +113,11 @@ class BatteryHealthTest(
             }
         }
 
+        val conditionFindings =
+            batteryConditionFindings(snapshot.cycleCount, snapshot.temperatureC, snapshot.osHealthLabel)
+
         if (estimate == null) {
-            return TestResult.Unsupported(
-                "This device does not expose usable battery capacity data. " +
-                    "Samsung, Xiaomi and Oppo builds commonly block the sysfs nodes this needs, " +
-                    "and no design capacity is known for ${Build.MODEL}.",
-            )
+            return batteryWithoutCapacity(measurements, conditionFindings, missingCapacityReason(snapshot))
         }
 
         ctx.progress.update(1f, "Battery measured")
@@ -155,40 +154,7 @@ class BatteryHealthTest(
                 )
             }
 
-            snapshot.cycleCount?.let { cycles ->
-                if (cycles > HIGH_CYCLE_COUNT) {
-                    add(
-                        Finding(
-                            Severity.MINOR,
-                            "$cycles charge cycles recorded: heavy use for a second-hand handset.",
-                            KEY_CYCLES,
-                        ),
-                    )
-                }
-            }
-
-            snapshot.temperatureC?.let { temp ->
-                if (temp > HOT_IDLE_TEMP_C) {
-                    add(
-                        Finding(
-                            Severity.MINOR,
-                            "Battery is ${temp.toInt()} °C before any load: check for a swollen " +
-                                "cell or a background process cooking the phone.",
-                            KEY_TEMPERATURE,
-                        ),
-                    )
-                }
-            }
-
-            if (snapshot.osHealthLabel != "Good" && snapshot.osHealthLabel != "Unknown") {
-                add(
-                    Finding(
-                        Severity.MAJOR,
-                        "The operating system reports battery health as '${snapshot.osHealthLabel}'.",
-                        KEY_OS_HEALTH,
-                    ),
-                )
-            }
+            addAll(conditionFindings)
 
             if (estimate.confidence == MeasurementConfidence.LOW) {
                 add(
@@ -205,16 +171,22 @@ class BatteryHealthTest(
         val summary = batteryHealthSummary(estimate.healthPercent, estimate.confidence)
 
         return when {
-            estimate.implausible -> TestResult.Warn(summary, measurements, findings)
-
             findings.any { it.severity == Severity.MAJOR || it.severity == Severity.CRITICAL } ->
                 TestResult.Fail(summary, measurements, findings)
+
+            estimate.implausible -> TestResult.Warn(summary, measurements, findings)
 
             estimate.healthPercent < WARN_THRESHOLD || estimate.confidence == MeasurementConfidence.LOW ->
                 TestResult.Warn(summary, measurements, findings)
 
             else -> TestResult.Pass(summary, measurements, findings)
         }
+    }
+
+    private fun missingCapacityReason(snapshot: Snapshot): String = when {
+        snapshot.chargeCounterUah == null -> "This phone does not let apps read its charge counter."
+        snapshot.levelPercent !in 1..100 -> "This phone did not report its charge level."
+        else -> "The factory capacity is unknown, or the readings gave an impossible figure."
     }
 
     // snapshot
@@ -452,9 +424,9 @@ class BatteryHealthTest(
 
     /** Keeps a core busy without allocating, so the drain is CPU-bound and repeatable. */
     private fun busyLoad(durationMs: Long) {
-        val end = System.currentTimeMillis() + durationMs
+        val end = System.nanoTime() + durationMs * 1_000_000
         var acc = 1.0
-        while (System.currentTimeMillis() < end) {
+        while (System.nanoTime() < end) {
             repeat(20_000) { acc = (acc * 1.000001 + 0.5) % 1_000_000.0 }
         }
     }
@@ -616,10 +588,8 @@ class BatteryHealthTest(
 
         private const val WARN_THRESHOLD = 85.0
         private const val FAIL_THRESHOLD = 75.0
-        private const val HIGH_CYCLE_COUNT = 500
         private const val LOW_CYCLE_COUNT = 150
         private const val IMPLAUSIBLE_HEALTH_FOR_LOW_CYCLES = 80.0
-        private const val HOT_IDLE_TEMP_C = 40.0
 
         /**
          * How far two independently sourced factory capacities may differ and still corroborate

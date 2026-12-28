@@ -28,6 +28,11 @@ data class DeviceSpec(
     val soc: String? = null,
     @SerialName("rear_cameras") val rearCameras: Int? = null,
     @SerialName("front_cameras") val frontCameras: Int? = null,
+    /**
+     * Sensors this model is known to ship with, by the key in `SensorInventoryTest`. A sensor left out
+     * is unknown, not absent, so its absence on the phone is reported and never judged.
+     */
+    val sensors: List<String> = emptyList(),
     @SerialName("launch_year") val launchYear: Int? = null,
     /** False for community-contributed rows that a human has not checked. */
     val verified: Boolean = true,

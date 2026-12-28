@@ -16,6 +16,7 @@
       "soc": "SM8650",
       "rear_cameras": 2,
       "front_cameras": 1,
+      "sensors": ["accelerometer", "gyroscope", "magnetometer", "light"],
       "launch_year": 2024,
       "verified": true
     },

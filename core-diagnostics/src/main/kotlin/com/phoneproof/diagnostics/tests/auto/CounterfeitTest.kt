@@ -13,9 +13,11 @@ import com.phoneproof.diagnostics.model.DiagnosticTest
 import com.phoneproof.diagnostics.model.Finding
 import com.phoneproof.diagnostics.model.Measurement
 import com.phoneproof.diagnostics.model.MeasuredValue
+import com.phoneproof.diagnostics.model.MeasurementConfidence
 import com.phoneproof.diagnostics.model.Severity
 import com.phoneproof.diagnostics.model.TestContext
 import com.phoneproof.diagnostics.model.TestResult
+import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -55,25 +57,27 @@ class CounterfeitTest : DiagnosticTest {
             ramGb = identity.numeric(IdentityTest.KEY_RAM_GB),
             storageGb = identity.numeric(IdentityTest.KEY_STORAGE_TOTAL_GB),
             soc = identity.text(IdentityTest.KEY_SOC),
-            rearCameras = cameras.count { it.facing == "Rear" },
-            frontCameras = cameras.count { it.facing == "Front" },
+            rearCameras = cameras?.count { it.facing == "Rear" },
+            frontCameras = cameras?.count { it.facing == "Front" },
         )
 
         val baseMeasurements = buildList {
             add(Measurement.text(KEY_CLAIMED_MODEL, "Model claimed by the phone", claimedModel))
-            add(Measurement.count(KEY_CAMERA_COUNT, "Camera sensors found", cameras.size.toLong()))
-            add(
-                Measurement.table(
-                    KEY_CAMERA_LIST,
-                    "Camera hardware",
-                    cameras.map {
-                        MeasuredValue.Table.Row(
-                            "${it.facing} camera ${it.id}",
-                            "${it.megapixels?.let { mp -> "%.1f MP".format(mp) } ?: "unknown"}",
-                        )
-                    },
-                ),
-            )
+            if (cameras != null) {
+                add(Measurement.count(KEY_CAMERA_COUNT, "Camera sensors found", cameras.size.toLong()))
+                add(
+                    Measurement.table(
+                        KEY_CAMERA_LIST,
+                        "Camera hardware",
+                        cameras.map {
+                            MeasuredValue.Table.Row(
+                                "${it.facing} camera ${it.id}",
+                                it.megapixels?.let { mp -> "%.1f MP".format(Locale.US, mp) } ?: "unknown",
+                            )
+                        },
+                    ),
+                )
+            }
             measured.ramGb?.let { add(Measurement.number(KEY_MEASURED_RAM, "Measured RAM", it, unit = "GB")) }
             measured.storageGb?.let { add(Measurement.number(KEY_MEASURED_STORAGE, "Measured storage", it, unit = "GB")) }
         }
@@ -96,8 +100,12 @@ class CounterfeitTest : DiagnosticTest {
                         comparison.label,
                         "claimed ${comparison.expected} · measured ${comparison.actual}",
                         expected = comparison.expected,
-                        note = if (comparison.matches) "matches" else "MISMATCH",
-                    ),
+                        note = when {
+                            !comparison.matches -> "MISMATCH"
+                            comparison.isLowerSetting -> "lower than the panel's own resolution"
+                            else -> "matches"
+                        },
+                    ).withConfidence(if (spec.verified) MeasurementConfidence.HIGH else MeasurementConfidence.LOW),
                 )
             }
             if (!spec.verified) {
@@ -120,7 +128,7 @@ class CounterfeitTest : DiagnosticTest {
             mismatches.forEach { mismatch ->
                 add(
                     Finding(
-                        severity = mismatch.severity,
+                        severity = mismatchSeverity(mismatch.severity, spec.verified),
                         message = "${mismatch.label}: the phone claims to be a ${spec.marketingName}, " +
                             "which ships with ${mismatch.expected}, but this unit reports " +
                             "${mismatch.actual}.",
@@ -129,7 +137,7 @@ class CounterfeitTest : DiagnosticTest {
                 )
             }
 
-            if (mismatches.size >= MANY_MISMATCHES) {
+            if (spec.verified && mismatches.size >= MANY_MISMATCHES) {
                 add(
                     Finding(
                         Severity.CRITICAL,
@@ -139,6 +147,21 @@ class CounterfeitTest : DiagnosticTest {
                         KEY_CLAIMED_MODEL,
                     ),
                 )
+            }
+
+            if (comparisons.any { it.isLowerSetting }) {
+                add(
+                    Finding(
+                        Severity.INFO,
+                        "The screen is running below the ${spec.marketingName}'s full resolution, which " +
+                            "its display settings allow. Set it to the highest and run again to check the panel.",
+                        "counterfeit.resolution",
+                    ),
+                )
+            }
+
+            if (cameras == null) {
+                add(Finding(Severity.INFO, "The camera hardware could not be read, so it was not compared.", KEY_CLAIMED_MODEL))
             }
 
             if (!spec.verified) {
@@ -210,19 +233,18 @@ class CounterfeitTest : DiagnosticTest {
         val width = display?.numeric(DisplayCapabilityTest.KEY_WIDTH)?.roundToInt()
         val height = display?.numeric(DisplayCapabilityTest.KEY_HEIGHT)?.roundToInt()
         if (spec.screenWidth != null && spec.screenHeight != null && width != null && height != null) {
-            // Compare orientation-independently. The reported metrics follow the current rotation,
-            // so a landscape reading of 3120x1440 is the same panel as a portrait 1440x3120, and
-            // treating that as a mismatch would falsely accuse a genuine phone of being a fake.
-            val measuredPair = listOf(width, height).sorted()
-            val expectedPair = listOf(spec.screenWidth, spec.screenHeight).sorted()
+            // The reported size follows the rotation and the owner's resolution setting, and neither
+            // makes a genuine phone a fake.
+            val resolution = compareResolution(spec.screenWidth to spec.screenHeight, width to height)
             add(
                 Comparison(
                     field = "resolution",
                     label = "Screen resolution",
                     expected = "${spec.screenWidth}×${spec.screenHeight}",
                     actual = "${width}×${height}",
-                    matches = measuredPair == expectedPair,
+                    matches = resolution != ResolutionMatch.DIFFERENT,
                     severity = Severity.MAJOR,
+                    isLowerSetting = resolution == ResolutionMatch.LOWER_SETTING,
                 ),
             )
         }
@@ -243,7 +265,8 @@ class CounterfeitTest : DiagnosticTest {
             )
         }
 
-        spec.rearCameras?.let { expected ->
+        if (spec.rearCameras != null && measured.rearCameras != null) {
+            val expected = spec.rearCameras
             add(
                 Comparison(
                     field = "rear_cameras",
@@ -256,7 +279,8 @@ class CounterfeitTest : DiagnosticTest {
             )
         }
 
-        spec.frontCameras?.let { expected ->
+        if (spec.frontCameras != null && measured.frontCameras != null) {
+            val expected = spec.frontCameras
             add(
                 Comparison(
                     field = "front_cameras",
@@ -272,9 +296,10 @@ class CounterfeitTest : DiagnosticTest {
 
     /**
      * Camera enumeration needs no runtime permission, which makes it a rare piece of hard evidence
-     * available before the user has agreed to anything.
+     * available before the user has agreed to anything. Null when any camera could not be read: a
+     * partial count would look like missing hardware.
      */
-    private fun enumerateCameras(context: Context): List<CameraSummary> = runCatching {
+    private fun enumerateCameras(context: Context): List<CameraSummary>? = runCatching {
         val manager = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
         manager.cameraIdList.map { id ->
             val characteristics = manager.getCameraCharacteristics(id)
@@ -285,7 +310,7 @@ class CounterfeitTest : DiagnosticTest {
             }
             CameraSummary(id = id, facing = facing, megapixels = largestCaptureMegapixels(characteristics))
         }
-    }.getOrDefault(emptyList())
+    }.getOrNull()
 
     private fun largestCaptureMegapixels(characteristics: CameraCharacteristics): Double? {
         val pixelArray = characteristics.get(CameraCharacteristics.SENSOR_INFO_PIXEL_ARRAY_SIZE)
@@ -305,8 +330,8 @@ class CounterfeitTest : DiagnosticTest {
         val ramGb: Double?,
         val storageGb: Double?,
         val soc: String?,
-        val rearCameras: Int,
-        val frontCameras: Int,
+        val rearCameras: Int?,
+        val frontCameras: Int?,
     )
 
     private data class Comparison(
@@ -316,6 +341,7 @@ class CounterfeitTest : DiagnosticTest {
         val actual: String,
         val matches: Boolean,
         val severity: Severity,
+        val isLowerSetting: Boolean = false,
     )
 
     companion object {

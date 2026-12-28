@@ -3,6 +3,7 @@ package com.phoneproof.diagnostics.tests.auto
 import android.content.Context
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import com.phoneproof.diagnostics.catalog.DeviceSpec
 import com.phoneproof.diagnostics.catalog.DeviceSpecCatalog
 import com.phoneproof.diagnostics.model.Category
 import com.phoneproof.diagnostics.model.DiagnosticTest
@@ -12,6 +13,13 @@ import com.phoneproof.diagnostics.model.MeasuredValue
 import com.phoneproof.diagnostics.model.Severity
 import com.phoneproof.diagnostics.model.TestContext
 import com.phoneproof.diagnostics.model.TestResult
+
+/**
+ * How much a missing sensor matters. Many budget phones never had a gyroscope or magnetometer, so
+ * absence only counts when the catalogue row says this model ships with that sensor.
+ */
+internal fun missingSensorSeverity(spec: DeviceSpec?, sensorKey: String, severity: Severity): Severity =
+    if (spec == null || sensorKey !in spec.sensors) Severity.INFO else mismatchSeverity(severity, spec.verified)
 
 /**
  * Enumerates the sensor hardware the phone exposes and flags anything a handset of this class
@@ -88,19 +96,15 @@ class SensorInventoryTest : DiagnosticTest {
 
         val catalogueEntry = DeviceSpecCatalog.get(ctx.app).forCurrentDevice()
 
-        // Without a reference row we cannot distinguish "this phone lost its gyroscope" from "this
-        // model never had one". Plenty of budget handsets genuinely ship without a gyroscope or
-        // magnetometer, so calling that a fault would fail honest phones; report it, do not judge it.
-        val haveReference = catalogueEntry != null
+        val unexpectedlyMissing = missing.filter { it.key in catalogueEntry?.sensors.orEmpty() }
 
         val findings = missing.map { absent ->
             Finding(
-                severity = if (haveReference) absent.severity else Severity.INFO,
-                message = if (!haveReference) {
-                    "${absent.label} is not present. PhoneProof has no reference specification for " +
-                        "${android.os.Build.MODEL}, so it cannot tell whether this model shipped " +
-                        "without one (common on budget handsets) or whether it has " +
-                        "failed. Add this model to the catalogue to turn this into a real check."
+                severity = missingSensorSeverity(catalogueEntry, absent.key, absent.severity),
+                message = if (absent !in unexpectedlyMissing) {
+                    "${absent.label} is not present. PhoneProof does not know whether " +
+                        "${android.os.Build.MODEL} ships with one (many budget phones do not), so this " +
+                        "is not counted as a fault. Check the maker's specification."
                 } else when (absent.type) {
                     Sensor.TYPE_PROXIMITY ->
                         "No proximity sensor. Either this model uses a virtual proximity solution, " +
@@ -108,9 +112,8 @@ class SensorInventoryTest : DiagnosticTest {
                             "will then stay lit against your ear during calls."
 
                     Sensor.TYPE_GYROSCOPE ->
-                        "No gyroscope. Genuine mid-range and flagship phones all have one; its " +
-                            "absence is a common tell on counterfeit hardware and breaks camera " +
-                            "stabilisation and most games."
+                        "No gyroscope, though this model ships with one. Its absence is a common tell on " +
+                            "counterfeit hardware and breaks camera stabilisation and most games."
 
                     Sensor.TYPE_MAGNETIC_FIELD ->
                         "No magnetometer: the compass will not work in navigation apps."
@@ -121,7 +124,7 @@ class SensorInventoryTest : DiagnosticTest {
             )
         }.toMutableList()
 
-        if (catalogueEntry != null && missing.isNotEmpty()) {
+        if (catalogueEntry != null && unexpectedlyMissing.isNotEmpty()) {
             findings += Finding(
                 Severity.INFO,
                 "Compared against the catalogue entry for ${catalogueEntry.displayName}.",
@@ -131,7 +134,7 @@ class SensorInventoryTest : DiagnosticTest {
 
         val summary = when {
             missing.isEmpty() -> "${sensors.size} sensors present, no essentials missing"
-            !haveReference ->
+            unexpectedlyMissing.isEmpty() ->
                 "${sensors.size} sensors · ${missing.joinToString(", ") { it.label }} not present " +
                     "(no reference to compare against)"
             else -> "${sensors.size} sensors · missing ${missing.joinToString(", ") { it.label }}"

@@ -8,13 +8,12 @@ import com.phoneproof.diagnostics.model.Category
 import com.phoneproof.diagnostics.model.DiagnosticTest
 import com.phoneproof.diagnostics.model.Finding
 import com.phoneproof.diagnostics.model.Measurement
-import com.phoneproof.diagnostics.model.MeasuredValue
+import com.phoneproof.diagnostics.model.MeasurementConfidence
 import com.phoneproof.diagnostics.model.Severity
 import com.phoneproof.diagnostics.model.SkipReason
 import com.phoneproof.diagnostics.model.TestContext
 import com.phoneproof.diagnostics.model.TestResult
 import kotlinx.coroutines.delay
-import kotlin.math.abs
 
 /**
  * Measures real charging power at the port.
@@ -49,6 +48,13 @@ class ChargingTest : DiagnosticTest {
             )
         }
 
+        val status = intent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+        chargeHoldReason(
+            isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING,
+            isFull = status == BatteryManager.BATTERY_STATUS_FULL,
+            levelPercent = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY),
+        )?.let { return TestResult.Skipped(SkipReason.PRECONDITION_NOT_MET, it) }
+
         val source = when (plugged) {
             BatteryManager.BATTERY_PLUGGED_AC -> "AC charger"
             BatteryManager.BATTERY_PLUGGED_USB -> "USB port"
@@ -58,13 +64,13 @@ class ChargingTest : DiagnosticTest {
 
         ctx.progress.update(0.1f, "Sampling charge current")
 
-        val samples = mutableListOf<Double>()
+        val readings = mutableListOf<Int>()
         val voltages = mutableListOf<Double>()
         repeat(SAMPLE_COUNT) { index ->
-            val currentMa = readCurrentMilliamps(manager)
+            val current = readRawCurrent(manager)
             val voltageV = readVoltageVolts(ctx.app)
-            if (currentMa != null && voltageV != null && currentMa > MIN_MEANINGFUL_MA) {
-                samples += currentMa
+            if (current != null && voltageV != null) {
+                readings += current
                 voltages += voltageV
             }
             ctx.progress.update(
@@ -74,12 +80,17 @@ class ChargingTest : DiagnosticTest {
             delay(SAMPLE_INTERVAL_MS)
         }
 
-        if (samples.isEmpty()) {
+        if (readings.all { it == 0 }) {
             return TestResult.Unsupported(
                 "Device is charging but does not report charge current to apps. " +
                     "Some Xiaomi and Vivo builds withhold BATTERY_PROPERTY_CURRENT_NOW.",
             )
         }
+
+        val samples = toMilliamps(readings) ?: return TestResult.Unsupported(
+            "This phone reports its charge current in a unit PhoneProof cannot be sure of, so the " +
+                "charging power would be a guess.",
+        )
 
         // Peak matters more than the mean: negotiation ramps, and a brief stable peak is the real
         // capability of the port and charger together.
@@ -89,8 +100,16 @@ class ChargingTest : DiagnosticTest {
         val peakWatts = peakCurrentMa / 1000.0 * voltage
         val medianWatts = medianCurrentMa / 1000.0 * voltage
 
+        // A computer port or a wireless pad is slow by design, so a low figure there says little.
+        val confidence = if (plugged == BatteryManager.BATTERY_PLUGGED_AC) {
+            MeasurementConfidence.HIGH
+        } else {
+            MeasurementConfidence.LOW
+        }
+
         val measurements = listOf(
-            Measurement.number(KEY_PEAK_WATTS, "Peak charging power", peakWatts, unit = "W", expected = "matches the phone's rated speed"),
+            Measurement.number(KEY_PEAK_WATTS, "Peak charging power", peakWatts, unit = "W", expected = "matches the phone's rated speed")
+                .withConfidence(confidence),
             Measurement.number(KEY_MEDIAN_WATTS, "Sustained charging power", medianWatts, unit = "W"),
             Measurement.number(KEY_PEAK_CURRENT, "Peak charge current", peakCurrentMa, unit = "mA"),
             Measurement.number(KEY_VOLTAGE, "Charging voltage", voltage, unit = "V", note = "9 V or above indicates a fast-charge profile"),
@@ -100,12 +119,14 @@ class ChargingTest : DiagnosticTest {
         )
 
         val findings = buildList {
+            // Never a Fail: an old 5 W charger or a thin cable gives the same reading as a worn port.
             if (peakWatts < SLOW_CHARGE_WATTS) {
                 add(
                     Finding(
-                        Severity.MAJOR,
-                        "Charging at only ${format(peakWatts)} W. If the charger and cable are known " +
-                            "good, suspect a worn USB-C port or a failing charge controller.",
+                        Severity.MINOR,
+                        "Charging at only ${format(peakWatts)} W. Try a fast charger and cable that you " +
+                            "know are good. If it stays this slow, suspect a worn USB-C port or a failing " +
+                            "charge controller.",
                         KEY_PEAK_WATTS,
                     ),
                 )
@@ -132,24 +153,15 @@ class ChargingTest : DiagnosticTest {
 
         val summary = "${format(peakWatts)} W peak via $source"
 
-        return when {
-            peakWatts < SLOW_CHARGE_WATTS -> TestResult.Fail(summary, measurements, findings)
-            peakWatts < MODEST_CHARGE_WATTS -> TestResult.Warn(summary, measurements, findings)
-            else -> TestResult.Pass(summary, measurements, findings)
+        return if (peakWatts < MODEST_CHARGE_WATTS) {
+            TestResult.Warn(summary, measurements, findings)
+        } else {
+            TestResult.Pass(summary, measurements, findings)
         }
     }
 
-    /**
-     * `BATTERY_PROPERTY_CURRENT_NOW` is documented as microamps, but a long tail of OEM kernels
-     * report milliamps, and the sign convention for "charging" is inconsistent too. Normalising by
-     * magnitude is ugly but it is the only thing that works across the market.
-     */
-    private fun readCurrentMilliamps(manager: BatteryManager): Double? {
-        val raw = manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW)
-        if (raw == Int.MIN_VALUE || raw == 0) return null
-        val magnitude = abs(raw.toDouble())
-        return if (magnitude > MICROAMP_THRESHOLD) magnitude / 1000.0 else magnitude
-    }
+    private fun readRawCurrent(manager: BatteryManager): Int? =
+        manager.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW).takeIf { it != Int.MIN_VALUE }
 
     private fun readVoltageVolts(context: Context): Double? {
         val intent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
@@ -177,8 +189,6 @@ class ChargingTest : DiagnosticTest {
         private const val FEATURE_WIRELESS_CHARGING = "android.hardware.sensor.wireless_charging"
         private const val SAMPLE_COUNT = 10
         private const val SAMPLE_INTERVAL_MS = 1_000L
-        private const val MIN_MEANINGFUL_MA = 50.0
-        private const val MICROAMP_THRESHOLD = 20_000.0
         private const val SLOW_CHARGE_WATTS = 5.0
         private const val MODEST_CHARGE_WATTS = 10.0
     }
