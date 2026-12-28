@@ -208,9 +208,12 @@ class WirelessTest : DiagnosticTest {
 
         return WifiState(
             enabled = enabled,
-            band24 = runCatching { manager.is24GHzBandSupported }.getOrDefault(true),
+            // Every phone before Android 12, which cannot be asked, has 2.4 GHz.
+            band24 = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                runCatching { manager.is24GHzBandSupported }.getOrDefault(true),
             band5 = runCatching { manager.is5GHzBandSupported }.getOrDefault(false),
-            band6 = runCatching { manager.is6GHzBandSupported }.getOrDefault(false),
+            band6 = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+                runCatching { manager.is6GHzBandSupported }.getOrDefault(false),
             visibleNetworks = visible,
         )
     }

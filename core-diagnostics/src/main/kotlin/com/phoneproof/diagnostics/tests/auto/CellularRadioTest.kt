@@ -8,6 +8,9 @@ import android.telephony.CellIdentityLte
 import android.telephony.CellIdentityNr
 import android.telephony.CellInfo
 import android.telephony.CellInfoLte
+import android.telephony.CellInfoWcdma
+import android.telephony.CellInfoGsm
+import android.telephony.CellInfoCdma
 import android.telephony.CellInfoNr
 import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
@@ -63,6 +66,8 @@ class CellularRadioTest : DiagnosticTest {
 
         ctx.progress.update(0.5f, "Reading network registration")
 
+        // The runner has asked for phone access by now, and a refusal that slips through is caught.
+        @Suppress("MissingPermission")
         val networkType = runCatching { networkTypeLabel(telephony.dataNetworkType) }
             .getOrDefault("Unknown")
 
@@ -78,7 +83,7 @@ class CellularRadioTest : DiagnosticTest {
         val cellInfo = if (locationGranted) readCellInfo(telephony) else emptyList()
         val bands = extractBands(cellInfo)
         val signalDbm = extractSignalDbm(cellInfo)
-        val nrSeen = cellInfo.any { it is CellInfoNr }
+        val nrSeen = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && cellInfo.any { it is CellInfoNr }
 
         val measurements = buildList {
             add(Measurement.count(KEY_SIM_SLOTS, "SIM slots", slots.toLong()))
@@ -203,7 +208,9 @@ class CellularRadioTest : DiagnosticTest {
     private fun readSubscriptions(ctx: TestContext): List<SubscriptionSummary> = runCatching {
         val manager = ctx.app.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE)
             as? SubscriptionManager ?: return emptyList()
-        manager.activeSubscriptionInfoList.orEmpty().map {
+        @Suppress("MissingPermission")
+        val active = manager.activeSubscriptionInfoList.orEmpty()
+        active.map {
             SubscriptionSummary(
                 slot = it.simSlotIndex + 1,
                 carrier = it.carrierName?.toString().orEmpty().ifBlank { "unknown carrier" },
@@ -234,9 +241,18 @@ class CellularRadioTest : DiagnosticTest {
 
     private fun extractSignalDbm(cells: List<CellInfo>): Int? =
         cells.firstOrNull { it.isRegistered }
-            ?.cellSignalStrength
-            ?.dbm
+            ?.let(::dbmOf)
             ?.takeIf { it in -140..-30 }
+
+    /** The common getter on [CellInfo] is new in Android 11; before that each radio type has its own. */
+    private fun dbmOf(cell: CellInfo): Int? = when {
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> cell.cellSignalStrength.dbm
+        cell is CellInfoLte -> cell.cellSignalStrength.dbm
+        cell is CellInfoWcdma -> cell.cellSignalStrength.dbm
+        cell is CellInfoGsm -> cell.cellSignalStrength.dbm
+        cell is CellInfoCdma -> cell.cellSignalStrength.dbm
+        else -> null
+    }
 
     private fun simStateLabel(state: Int): String = when (state) {
         TelephonyManager.SIM_STATE_ABSENT -> "No SIM inserted"
