@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.pdf.PdfDocument
+import android.text.TextPaint
 import com.phoneproof.diagnostics.model.Artifact
 import com.phoneproof.diagnostics.model.Category
 import com.phoneproof.diagnostics.model.MeasuredValue
@@ -18,7 +19,6 @@ import com.phoneproof.diagnostics.tests.auto.IdentityTest
 import com.phoneproof.report.grading.Grade
 import com.phoneproof.report.model.PhoneProofReport
 import java.io.File
-import java.io.FileOutputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -49,9 +49,11 @@ class ReportPdfRenderer(private val context: Context) {
 
         writer.finish()
 
-        outputFile.parentFile?.mkdirs()
-        FileOutputStream(outputFile).use(document::writeTo)
-        document.close()
+        try {
+            writeAtomically(outputFile, write = document::writeTo)
+        } finally {
+            document.close()
+        }
         return outputFile
     }
 
@@ -296,15 +298,16 @@ class ReportPdfRenderer(private val context: Context) {
         deductions.forEach { deduction ->
             writer.spacer(4f)
             writer.line(
-                "−${Math.round(deduction.points)} points · ${deduction.category.displayName}",
+                deductionHeading(deduction.points, deduction.category.displayName),
                 PdfTheme.medium(PdfTheme.SMALL, PdfTheme.FAIL),
             )
             writer.paragraph(deduction.reason, PdfTheme.text(PdfTheme.BODY))
             deduction.evidence?.let { evidence ->
-                writer.line(
+                writer.paragraph(
                     "Measured: $evidence",
                     PdfTheme.text(PdfTheme.SMALL, PdfTheme.INK_MUTED),
                     x = PdfTheme.MARGIN + 8f,
+                    maxWidth = PdfTheme.CONTENT_WIDTH - 8f,
                 )
             }
         }
@@ -359,8 +362,8 @@ class ReportPdfRenderer(private val context: Context) {
             .filter { it.value !is MeasuredValue.Series && it.value !is MeasuredValue.Grid }
             .forEach { measurement -> drawMeasurement(writer, measurement) }
 
+        // INFO findings carry the caveats ("may be the cable, not the phone"), so all of them print.
         record.findings
-            .filter { it.severity != Severity.INFO || record.result is TestResult.Pass }
             .forEach { finding ->
                 writer.paragraph(
                     "${severityMarker(finding.severity)} ${finding.message}",
@@ -373,7 +376,6 @@ class ReportPdfRenderer(private val context: Context) {
 
     private fun drawMeasurement(writer: PdfPageWriter, measurement: Measurement) {
         val labelX = PdfTheme.MARGIN + 54f
-        val valueX = PdfTheme.PAGE_WIDTH - PdfTheme.MARGIN
 
         when (val value = measurement.value) {
             is MeasuredValue.Table -> {
@@ -383,22 +385,8 @@ class ReportPdfRenderer(private val context: Context) {
                     x = labelX,
                 )
                 value.rows.take(MAX_TABLE_ROWS).forEach { row ->
-                    writer.drawInPlace(12f) { canvas, top ->
-                        canvas.drawText(
-                            "· ${row.label}",
-                            labelX + 8f,
-                            top + 9f,
-                            PdfTheme.text(PdfTheme.SMALL, PdfTheme.INK),
-                        )
-                        canvas.drawText(
-                            row.value,
-                            valueX,
-                            top + 9f,
-                            PdfTheme.text(PdfTheme.SMALL, PdfTheme.INK).apply {
-                                textAlign = Paint.Align.RIGHT
-                            },
-                        )
-                    }
+                    val paint = PdfTheme.text(PdfTheme.SMALL, PdfTheme.INK)
+                    drawPair(writer, "· ${row.label}", row.value, labelX + 8f, paint, paint, height = 12f)
                 }
                 if (value.rows.size > MAX_TABLE_ROWS) {
                     writer.line(
@@ -410,22 +398,15 @@ class ReportPdfRenderer(private val context: Context) {
             }
 
             else -> {
-                writer.drawInPlace(13f) { canvas, top ->
-                    canvas.drawText(
-                        measurement.label,
-                        labelX,
-                        top + 9f,
-                        PdfTheme.text(PdfTheme.SMALL, PdfTheme.INK_MUTED),
-                    )
-                    canvas.drawText(
-                        measurement.display,
-                        valueX,
-                        top + 9f,
-                        PdfTheme.medium(PdfTheme.SMALL, PdfTheme.INK).apply {
-                            textAlign = Paint.Align.RIGHT
-                        },
-                    )
-                }
+                drawPair(
+                    writer,
+                    measurement.label,
+                    measurement.display,
+                    labelX,
+                    PdfTheme.text(PdfTheme.SMALL, PdfTheme.INK_MUTED),
+                    PdfTheme.medium(PdfTheme.SMALL, PdfTheme.INK),
+                    height = 13f,
+                )
                 measurement.note?.let { note ->
                     writer.paragraph(
                         note,
@@ -435,6 +416,31 @@ class ReportPdfRenderer(private val context: Context) {
                     )
                 }
             }
+        }
+    }
+
+    /** Label left, value right. A value too long to sit beside its label wraps onto the lines below. */
+    private fun drawPair(
+        writer: PdfPageWriter,
+        label: String,
+        value: String,
+        labelX: Float,
+        labelPaint: TextPaint,
+        valuePaint: TextPaint,
+        height: Float,
+    ) {
+        val valueX = PdfTheme.PAGE_WIDTH - PdfTheme.MARGIN
+        val beside = fitsBeside(labelPaint.measureText(label), valuePaint.measureText(value), valueX - labelX)
+
+        writer.drawInPlace(height) { canvas, top ->
+            canvas.drawText(label, labelX, top + 9f, labelPaint)
+            if (beside) {
+                val rightAligned = TextPaint(valuePaint).apply { textAlign = Paint.Align.RIGHT }
+                canvas.drawText(value, valueX, top + 9f, rightAligned)
+            }
+        }
+        if (!beside) {
+            writer.paragraph(value, valuePaint, x = labelX + 8f, maxWidth = valueX - labelX - 8f)
         }
     }
 

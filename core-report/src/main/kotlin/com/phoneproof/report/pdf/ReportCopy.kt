@@ -13,3 +13,13 @@ internal fun isBatteryEstimate(result: TestResult): Boolean =
     (result as? TestResult.Executed)?.measurements.orEmpty().any {
         it.key == BATTERY_HEALTH_KEY && it.confidence == MeasurementConfidence.LOW
     }
+
+private const val PAIR_GAP = 8f
+
+/** True when a label and its right-aligned value fit on one line without touching. */
+internal fun fitsBeside(labelWidth: Float, valueWidth: Float, rowWidth: Float): Boolean =
+    labelWidth + PAIR_GAP + valueWidth <= rowWidth
+
+/** Points come off the category's own 100, not off the score out of 100. */
+internal fun deductionHeading(points: Double, category: String): String =
+    "−${Math.round(points)} of 100 in $category"

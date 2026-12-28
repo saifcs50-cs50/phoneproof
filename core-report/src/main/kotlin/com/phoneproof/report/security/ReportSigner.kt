@@ -41,8 +41,10 @@ class ReportSigner(private val context: Context) {
         val fingerprint = DeviceFingerprint.reportFingerprint(context, generatedAtEpochMs)
         val payload = canonicalPayload(reportId, generatedAtEpochMs, fingerprint, run, grade)
 
-        val keyPair = loadOrCreateKey()
-        val signature = sign(payload, keyPair.privateKey)
+        val (signature, keyPair) = retryingWithFreshKey(::deleteKey) {
+            val pair = loadOrCreateKey()
+            sign(payload, pair.privateKey) to pair
+        }
         val publicKeyEncoded = Base64.encodeToString(keyPair.publicKey.encoded, Base64.NO_WRAP)
         val verificationCode = deriveVerificationCode(signature)
 
@@ -117,6 +119,10 @@ class ReportSigner(private val context: Context) {
             CODE_ALPHABET[(digest[index].toInt() and 0xFF) % CODE_ALPHABET.length]
         }.joinToString("")
         return "PP-${body.substring(0, 4)}-${body.substring(4, 8)}"
+    }
+
+    private fun deleteKey() {
+        KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }.deleteEntry(KEY_ALIAS)
     }
 
     private fun loadOrCreateKey(): KeyPairHolder {

@@ -3,11 +3,11 @@ package com.phoneproof.report.security
 import java.util.Locale
 import android.app.ActivityManager
 import android.content.Context
+import android.hardware.display.DisplayManager
 import android.os.Build
 import android.os.Environment
 import android.os.StatFs
-import android.util.DisplayMetrics
-import android.view.WindowManager
+import android.view.Display
 import java.security.MessageDigest
 
 /**
@@ -50,15 +50,22 @@ object DeviceFingerprint {
         reportFingerprint(context, generatedAtEpochMs)
             .equals(storedFingerprint, ignoreCase = true)
 
+    /**
+     * The panel's largest mode with its sides in a fixed order, so neither rotating the phone nor
+     * changing its resolution or display size setting turns it into a "different phone".
+     */
+    internal fun screenSignature(sizes: List<Pair<Int, Int>>): String {
+        val (width, height) = sizes.maxByOrNull { it.first.toLong() * it.second } ?: return "unknown"
+        return "${minOf(width, height)}x${maxOf(width, height)}"
+    }
+
     private fun socModel(): String =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) Build.SOC_MODEL.orEmpty() else ""
 
     private fun screenSignature(context: Context): String = runCatching {
-        val windowManager = context.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-        val metrics = DisplayMetrics()
-        @Suppress("DEPRECATION")
-        windowManager.defaultDisplay.getRealMetrics(metrics)
-        "${metrics.widthPixels}x${metrics.heightPixels}@${metrics.densityDpi}"
+        val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        val modes = displayManager.getDisplay(Display.DEFAULT_DISPLAY).supportedModes
+        screenSignature(modes.map { it.physicalWidth to it.physicalHeight })
     }.getOrDefault("unknown")
 
     /** Rounded so a few reserved megabytes cannot change the identity between runs. */

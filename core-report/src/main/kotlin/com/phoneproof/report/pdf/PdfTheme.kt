@@ -23,20 +23,20 @@ object PdfTheme {
 
     const val INK = 0xFF1A1A1A.toInt()
     const val INK_MUTED = 0xFF6B6B6B.toInt()
-    const val INK_FAINT = 0xFF9A9A9A.toInt()
+    const val INK_FAINT = INK_MUTED
     const val RULE = 0xFFE0E0E0.toInt()
     const val PANEL = 0xFFF5F5F5.toInt()
     const val BRAND = 0xFF0B7A3B.toInt()
 
-    const val PASS = 0xFF1B8A4B.toInt()
-    const val WARN = 0xFFB8860B.toInt()
+    const val PASS = BRAND
+    const val WARN = 0xFF855400.toInt()
     const val FAIL = 0xFFC0392B.toInt()
-    const val SKIP = 0xFF8A8A8A.toInt()
+    const val SKIP = 0xFF58605B.toInt()
 
     fun gradeColor(grade: Grade): Int = when (grade) {
         Grade.A -> 0xFF1B8A4B.toInt()
         Grade.B -> 0xFF5AA02C.toInt()
-        Grade.C -> 0xFFD79B00.toInt()
+        Grade.C -> WARN
         Grade.D -> 0xFFE07020.toInt()
         Grade.F -> 0xFFC0392B.toInt()
     }

@@ -3,6 +3,7 @@ package com.phoneproof.report.security
 import com.phoneproof.diagnostics.model.Category
 import com.phoneproof.diagnostics.model.DiagnosticRun
 import com.phoneproof.diagnostics.model.Measurement
+import com.phoneproof.diagnostics.model.MeasurementConfidence
 import com.phoneproof.diagnostics.model.RunDepth
 import com.phoneproof.diagnostics.model.RunMode
 import com.phoneproof.diagnostics.model.TestRecord
@@ -38,11 +39,12 @@ class ReportPayloadTest {
     /** A change here breaks verification of every report signed before it. */
     @Test
     fun `the signed text is fixed`() {
-        val display = health.single().value.display
+        val signed = "{\"key\":\"battery.health_pct\",\"label\":\"Health\",\"value\":" +
+            "{\"type\":\"com.phoneproof.diagnostics.model.MeasuredValue.Num\",\"value\":90.0},\"unit\":\"%\"}"
         assertEquals(
-            "phoneproof.v1\nreport=r1\ngenerated=1000\nfingerprint=abc\nrunId=run1\n" +
+            "phoneproof.v2\nreport=r1\ngenerated=1000\nfingerprint=abc\nrunId=run1\n" +
                 "mode=${RunMode.entries.first().name}\ndepth=QUICK\ngrade=B\nscore=85\nconfidence=69\n" +
-                "test:a.skipped=UNSUPPORTED\ntest:battery.health=PASS;battery.health_pct:$display\n",
+                "test:a.skipped=UNSUPPORTED\ntest:battery.health=PASS;$signed\n",
             payload(records),
         )
     }
@@ -50,6 +52,31 @@ class ReportPayloadTest {
     @Test
     fun `record order does not matter`() {
         assertEquals(payload(records), payload(records.reversed()))
+    }
+
+    private fun payloadOf(measurement: Measurement) =
+        payload(listOf(record("thermal", TestResult.Pass("fine", listOf(measurement)))))
+
+    @Test
+    fun `changing a chart sample that keeps the count, minimum and maximum changes the signed text`() {
+        val signed = Measurement.series("thermal.curve", "Curve", listOf(10.0, 30.0, 20.0, 40.0))
+        val edited = Measurement.series("thermal.curve", "Curve", listOf(10.0, 20.0, 30.0, 40.0))
+
+        assertNotEquals(payloadOf(signed), payloadOf(edited))
+    }
+
+    @Test
+    fun `changing a unit, a confidence or a digit past the second decimal changes the signed text`() {
+        val signed = health.single()
+
+        assertNotEquals(payloadOf(signed), payloadOf(signed.copy(unit = "mAh")))
+        assertNotEquals(payloadOf(signed), payloadOf(signed.withConfidence(MeasurementConfidence.LOW)))
+        assertNotEquals(payloadOf(signed), payloadOf(Measurement.number("battery.health_pct", "Health", 90.001, unit = "%")))
+    }
+
+    @Test
+    fun `a value that is not a number can still be signed`() {
+        payloadOf(Measurement.number("battery.health_pct", "Health", Double.NaN))
     }
 
     @Test
