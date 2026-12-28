@@ -39,7 +39,8 @@ class CellularRadioTest : DiagnosticTest {
     override val requiredPermissions = listOf(Manifest.permission.READ_PHONE_STATE)
 
     override val permissionRationale =
-        "Reads SIM slots and network type. PhoneProof never reads your phone number or contacts."
+        "Reads SIM slots, network type and the carrier name of each SIM. Carrier names appear in the " +
+            "report. PhoneProof never reads your phone number or contacts."
 
     override suspend fun run(ctx: TestContext): TestResult {
         val pm = ctx.app.packageManager

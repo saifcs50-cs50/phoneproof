@@ -1,6 +1,7 @@
 package com.phoneproof.app
 
 import android.content.Context
+import android.os.Build
 import android.util.Log
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -40,10 +41,13 @@ class ReportPipelineInstrumentedTest {
 
     @get:Rule
     val permissionRule: GrantPermissionRule = GrantPermissionRule.grant(
-        android.Manifest.permission.READ_PHONE_STATE,
-        android.Manifest.permission.ACCESS_FINE_LOCATION,
-        android.Manifest.permission.ACCESS_COARSE_LOCATION,
-        android.Manifest.permission.BLUETOOTH_CONNECT,
+        *listOfNotNull(
+            android.Manifest.permission.READ_PHONE_STATE,
+            android.Manifest.permission.ACCESS_FINE_LOCATION,
+            android.Manifest.permission.ACCESS_COARSE_LOCATION,
+            // Added in Android 12; asking for it on an older phone fails the rule before any check runs.
+            android.Manifest.permission.BLUETOOTH_CONNECT.takeIf { Build.VERSION.SDK_INT >= Build.VERSION_CODES.S },
+        ).toTypedArray(),
     )
 
     private val context: Context
