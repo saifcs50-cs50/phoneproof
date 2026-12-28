@@ -6,7 +6,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 
 /** A permission question waiting for the person holding the phone. */
 data class PermissionRequest(
@@ -56,7 +55,12 @@ class PermissionGateway(private val isGrantedNow: (String) -> Boolean) : Permiss
         }
     }
 
-    fun onSystemDialogOpened() = _pending.update { it?.copy(isSystemDialogOpen = true) }
+    /** False when there is nothing to ask, or Android's dialog is already on its way. */
+    fun onSystemDialogOpened(): Boolean {
+        val request = _pending.value?.takeUnless { it.isSystemDialogOpen } ?: return false
+        _pending.value = request.copy(isSystemDialogOpen = true)
+        return true
+    }
 
     fun onSystemDialogClosed() {
         answer?.complete(true)

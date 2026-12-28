@@ -21,7 +21,9 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TemporaryFolder
 import java.io.File
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -39,6 +41,27 @@ class RunViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    private fun storedViewModel() =
+        RunViewModel(engine, PermissionGateway { false }, dispatcher, RunStore(File(folder.root, "last.json")))
+
+    @Test
+    fun `results survive the app being killed, until New check`() = runTest(dispatcher) {
+        val first = storedViewModel()
+        first.start()
+        engine.gate.complete(Unit)
+        runCurrent()
+        val finished = first.state.value as RunUiState.Done
+
+        val restarted = storedViewModel()
+        assertEquals(finished, restarted.state.value)
+
+        restarted.newCheck()
+        assertTrue(storedViewModel().state.value is RunUiState.Idle)
+    }
 
     @Test
     fun `starts idle with the quick checks listed`() {

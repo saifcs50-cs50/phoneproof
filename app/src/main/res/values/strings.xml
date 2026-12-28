@@ -28,6 +28,7 @@
     <string name="not_covered">Not covered: %1$s</string>
     <string name="no_grade_title">No grade</string>
     <string name="no_grade_text">None of the checks gave a result, so there is nothing to grade or put in a report.</string>
+    <string name="results_pane_title">Results, grade %1$s, %2$d out of 100</string>
     <string name="results_heading">Results</string>
     <string name="share_pdf">Share PDF</string>
     <string name="preparing_pdf">Writing PDF</string>

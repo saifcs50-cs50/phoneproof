@@ -26,8 +26,10 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
+import kotlinx.serialization.Serializable
 import java.io.File
 
+@Serializable
 data class CompletedRun(val run: DiagnosticRun, val grade: GradeResult)
 
 /** What the Run screen needs from the diagnostics and report modules. */

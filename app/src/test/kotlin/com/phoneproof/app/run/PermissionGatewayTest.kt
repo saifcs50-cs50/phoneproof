@@ -33,6 +33,19 @@ class PermissionGatewayTest {
         assertNull(gateway.pending.value)
     }
 
+    /** A second launch while Android's dialog is opening comes back at once as a refusal. */
+    @Test
+    fun `a double tap on Continue opens the system dialog once`() = runTest {
+        assertFalse(gateway.onSystemDialogOpened())
+        val answer = async { gateway.request(location, null) }
+        runCurrent()
+
+        assertTrue(gateway.onSystemDialogOpened())
+        assertFalse(gateway.onSystemDialogOpened())
+        gateway.decline()
+        answer.await()
+    }
+
     @Test
     fun `declining before the system dialog is a refusal`() = runTest {
         val answer = async { gateway.request(location, null) }

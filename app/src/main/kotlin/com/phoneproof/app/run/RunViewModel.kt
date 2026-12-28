@@ -2,6 +2,7 @@ package com.phoneproof.app.run
 
 import android.content.Context
 import android.content.pm.PackageManager
+import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
@@ -24,6 +25,7 @@ class RunViewModel(
     private val engine: DiagnosticEngine,
     val permissions: PermissionGateway,
     private val worker: CoroutineDispatcher = Dispatchers.Default,
+    private val store: RunStore? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<RunUiState>(idle(includeLongChecks = false))
@@ -37,6 +39,13 @@ class RunViewModel(
     private var runJob: Job? = null
     private var completed: CompletedRun? = null
     private var report: File? = null
+
+    init {
+        store?.load()?.let {
+            completed = it
+            _state.value = doneState(engine.checksFor(it.run.depth), it.run, it.grade)
+        }
+    }
 
     fun setIncludeLongChecks(include: Boolean) {
         if (_state.value is RunUiState.Idle) _state.value = idle(include)
@@ -55,12 +64,14 @@ class RunViewModel(
         runJob = viewModelScope.launch {
             _state.value = try {
                 val result = withContext(worker) {
-                    engine.run(depth) { progress ->
+                    val finished = engine.run(depth) { progress ->
                         _state.update { shown ->
                             if (shown !is RunUiState.Running) shown
                             else runningState(checks, progress).copy(isStopping = shown.isStopping)
                         }
                     }
+                    store?.save(finished)
+                    finished
                 }
                 completed = result
                 doneState(checks, result.run, result.grade)
@@ -113,6 +124,7 @@ class RunViewModel(
         if (done.isPreparingReport) return
         completed = null
         report = null
+        store?.clear()
         _reportToShare.value = null
         _state.value = idle(includeLongChecks = false)
     }
@@ -133,7 +145,11 @@ class RunViewModel(
                 val gateway = PermissionGateway { permission ->
                     app.checkSelfPermission(permission) == PackageManager.PERMISSION_GRANTED
                 }
-                RunViewModel(AndroidDiagnosticEngine(app, gateway), gateway)
+                // noBackupFilesDir: the results must never follow the person to another phone.
+                val store = RunStore(File(app.noBackupFilesDir, "last-run.json")) {
+                    Log.w("PhoneProof", "Could not keep or read the last run", it)
+                }
+                RunViewModel(AndroidDiagnosticEngine(app, gateway), gateway, store = store)
             }
         }
     }

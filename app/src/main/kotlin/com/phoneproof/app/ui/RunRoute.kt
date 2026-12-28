@@ -1,11 +1,13 @@
 package com.phoneproof.app.ui
 
+import android.app.Activity
 import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -41,7 +43,11 @@ fun RunRoute() {
         }
     }
 
-    KeepScreenOn(isOn = state is RunUiState.Running)
+    // Off while a question waits for its answer, or an unattended phone would stay lit until flat.
+    KeepScreenOn(isOn = state is RunUiState.Running && permissionRequest == null)
+
+    // Before Android 12, Back closes the Activity and takes a run in progress with it.
+    BackHandler(enabled = state !is RunUiState.Idle) { (context as? Activity)?.moveTaskToBack(true) }
 
     RunScreen(
         state = state,
@@ -56,8 +62,7 @@ fun RunRoute() {
             onOpenSettings = context::openAppSettings,
             onAllowPermission = {
                 permissionRequest?.let {
-                    viewModel.permissions.onSystemDialogOpened()
-                    permissionLauncher.launch(it.permissions.toTypedArray())
+                    if (viewModel.permissions.onSystemDialogOpened()) permissionLauncher.launch(it.permissions.toTypedArray())
                 }
             },
             onSkipPermission = viewModel.permissions::decline,

@@ -1,6 +1,8 @@
 package com.phoneproof.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -134,9 +137,21 @@ private fun CheckList(
     var expandedIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
 
     if (state is RunUiState.Running) {
+        // Where the list last put itself. Anywhere else means the person scrolled, by touch or with
+        // TalkBack, and the list is theirs until they come back to it.
+        var followedIndex by rememberSaveable { mutableIntStateOf(0) }
+        var followedOffset by rememberSaveable { mutableIntStateOf(0) }
         LaunchedEffect(state.position) {
-            if (!listState.isScrollInProgress) {
-                listState.animateScrollToItem((state.position - ROWS_KEPT_ABOVE_CURRENT).coerceAtLeast(0))
+            val isWhereLeft = listState.firstVisibleItemIndex == followedIndex &&
+                listState.firstVisibleItemScrollOffset == followedOffset
+            if (isWhereLeft && expandedIds.isEmpty() && !listState.isScrollInProgress) {
+                try {
+                    listState.animateScrollToItem((state.position - ROWS_KEPT_ABOVE_CURRENT).coerceAtLeast(0))
+                } finally {
+                    // Also when the next check cuts the animation short.
+                    followedIndex = listState.firstVisibleItemIndex
+                    followedOffset = listState.firstVisibleItemScrollOffset
+                }
             }
         }
     }
@@ -265,7 +280,8 @@ private fun PermissionDialog(request: PermissionRequest, actions: RunActions) {
         properties = DialogProperties(dismissOnClickOutside = false),
         title = { Text(stringResource(R.string.permission_title, request.accessName)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            // At large text sizes the dialog is too short for this, so it has to scroll.
+            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 request.reason?.let { Text(it) }
                 Text(stringResource(R.string.permission_skip_note))
             }

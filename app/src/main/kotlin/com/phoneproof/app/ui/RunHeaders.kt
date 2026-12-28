@@ -41,6 +41,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -98,7 +99,10 @@ internal fun DoneHeader(
     onNewCheck: () -> Unit,
     onOpenSettings: () -> Unit,
 ) {
-    HeaderColumn {
+    // TalkBack reads the pane title when it appears, which is how the end of the run is announced.
+    val ended = state.summary?.let { stringResource(R.string.results_pane_title, it.grade.letter, it.score) }
+        ?: stringResource(R.string.no_grade_title)
+    HeaderColumn(Modifier.semantics { paneTitle = ended }) {
         val summary = state.summary
         if (summary == null) {
             ScreenTitle(stringResource(R.string.no_grade_title), deviceName)
@@ -200,9 +204,9 @@ private fun ShareButton(isPreparing: Boolean, onShare: () -> Unit) {
 }
 
 @Composable
-private fun HeaderColumn(content: @Composable () -> Unit) {
+private fun HeaderColumn(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp),
+        modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 12.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) { content() }
 }
