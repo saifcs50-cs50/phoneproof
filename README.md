@@ -18,8 +18,9 @@ Both screenshots are from an Android 15 emulator, which is why the firmware chec
 
 It is still early. The app has one screen: it runs the automatic checks, shows each result as it arrives, grades the
 phone and shares the PDF. Guided tests that need a person (touch, buttons, camera, audio) are not written.
-81 JVM unit tests cover the result rules, test ordering, timeouts, device age, the spec catalogue, grading, the
-signed payload, parts of the PDF's wording and the screen's state logic. The diagnostics, PDF drawing and Keystore
+123 JVM unit tests cover the result rules, test ordering, timeouts, device age, the spec catalogue, grading, the
+signed payload, parts of the diagnostics' judgements and of the PDF, and the screen's state logic. Running the
+diagnostics, PDF drawing and Keystore
 signing need a device, so only the 2 instrumented tests exercise them end to end.
 
 What was checked where, on 22 December 2026:
@@ -30,6 +31,10 @@ What was checked where, on 22 December 2026:
   loaded the catalogue and started a run, which I stopped at its first permission question. I went through the Run
   screen by hand (light and dark, 200% font size, landscape, permissions allowed and refused) before the latest
   wording changes, not after them.
+
+Since then (28 December 2026) a round of fixes to grading, the checks, the report and the screen has been covered
+by JVM unit tests, lint and a release build only. None of it has been run on a phone or an emulator, and the
+screenshots are from before it.
 
 See [What works](#what-works).
 
@@ -43,11 +48,11 @@ commit is so large.
 | 13 automatic tests in `core-diagnostics`, 11 of them in a quick run (identity, bootloader/root/ROM integrity, spec verification against a catalogue, battery health, charging power, storage speed, thermal throttling, display capability, sensor inventory, cellular, Wi-Fi/Bluetooth/NFC, GPS, device age) | Written. In the instrumented run on an Android 17 phone (22 December 2026) the quick report completed 10 of its 11 tests. One of those 10 was the old device-age estimate, which has since been replaced |
 | Test framework: runner, dependency ordering, permission checks, timeouts | Written; 17 JVM unit tests cover ordering, result invariants and the timeout, whose clock stops while a permission question is open |
 | Device age | Reported as bounds, not an estimate: the oldest app install gives a minimum and the model's launch year a maximum. Android hides most other apps' install dates, so "can't tell" is a common answer. It never affects the grade. 9 JVM unit tests |
-| Grading engine with traceable deductions, confidence caps and per-measurement confidence | Written; 15 JVM unit tests |
-| PDF renderer (A4, pagination, charts, touch heatmap, photos) | Written; exercised by the instrumented end-to-end test, which needs a device; only its text fitting and some wording have unit tests |
-| Report signing (EC P-256 key in the Android Keystore) and a device fingerprint | Written; the instrumented test checks that a signed report verifies and an edited one doesn't, which needs a device; the text that gets signed has 3 JVM unit tests |
+| Grading engine with traceable deductions, coverage caps and per-measurement confidence | Written; 20 JVM unit tests |
+| PDF renderer (A4, pagination, charts, touch heatmap, photos) | Written; exercised by the instrumented end-to-end test, which needs a device. Its text fitting, some wording and layout rules, text contrast and all-or-nothing file writing have 11 unit tests |
+| Report signing (EC P-256 key in the Android Keystore) and a device fingerprint | Written; the instrumented test checks that a signed report verifies and an edited one doesn't, which needs a device; 11 JVM unit tests cover the text that gets signed, replacing a damaged key and the screen part of the fingerprint |
 | Device spec catalogue (`device_specs.json`, 47 models) | Partial. Only one row is marked `verified`; the rest are compiled from published specifications and the counterfeit check softens its findings for them. 3 JVM unit tests check that it parses and has no duplicate models |
-| Run screen in `app`: live results, permission questions, stop, grade, PDF sharing | Written; 25 JVM unit tests cover its state logic, and I checked the layout by hand on an emulator |
+| Run screen in `app`: live results, permission questions, stop, grade, PDF sharing | Written; 29 JVM unit tests cover its state logic, and I checked the layout by hand on an emulator (before the 28 December changes) |
 | `:feature-wizard`, `:feature-shop` | Placeholders (empty modules) |
 | Guided tests, audio loopback, camera analysis | Not started (only the `GuidedTest` / `InteractionHost` contract exists) |
 | Price matrix and shop mode | Only the data models exist; no price engine, no UI |
@@ -58,12 +63,18 @@ commit is so large.
 - A `Pass`, `Warn` or `Fail` result can't be constructed without at least one measurement, and a `Pass` can't
   carry a major or critical finding (`TestResult`).
 - A test that throws, a denied permission and a timeout all become skipped results, so nothing turns into a pass
-  by accident.
+  by accident. A radio that is switched off, a phone with no SIM, charging at 80% or more and a heat or GPS check
+  with the app off screen are skipped for the same reason.
 - Each measurement carries a confidence level. A figure the test itself contradicted (for example a battery figure
   that disagrees with the cycle count) is reported but costs nothing in the grade. A low-confidence one costs a
   quarter.
-- Skipped and unsupported tests lower the report's confidence and cap the best possible grade. They never count as
-  passes.
+- Skipped and unsupported tests lower the report's coverage and cap the best possible grade. They never count as
+  passes. Coverage is counted check by check, weighted by category; battery health and bootloader/root count six
+  times inside their category. Under 35% coverage the best grade is D, under 54% C, under 85% B.
+- The letter follows the rounded score, so a printed 80 is a B.
+- Where a healthy phone could be at fault, the finding is soft. A mismatch against a catalogue row that is not
+  verified costs 3 points and is not called counterfeit. Slow charging is a warning, never a fail. A missing sensor
+  costs points only if the catalogue row for that model lists it. No GPS fix in time is a small warning.
 
 ## Storage speed and the page cache
 
@@ -87,10 +98,12 @@ you haven't set them.
 
 The instrumented tests (`app/src/androidTest`) run the 11 quick tests, grade them, sign the result, render a PDF and
 check the signature on whatever phone is connected. They write a text dump and a PDF into the app's external files directory
-on that phone.
+on that phone. Gradle normally uninstalls the app afterwards, which deletes them, so keep it installed if you want
+the files:
 
 ```bash
-./gradlew :app:connectedDebugAndroidTest
+./gradlew :app:connectedDebugAndroidTest -Pandroid.injected.androidTest.leaveApksInstalledAfterRun=true
+adb pull /sdcard/Android/data/com.phoneproof.app.debug/files/ .
 ```
 
 Toolchain: Gradle 8.14.3 (wrapper), Android Gradle Plugin 8.13.2, Kotlin 2.2.21, Jetpack Compose (BOM 2026.06.01),
@@ -130,10 +143,13 @@ each SIM slot and root/ROM evidence), a fingerprint, the signature and the publi
 prints the results, a short code taken from the signature and the first 16 characters of the fingerprint. It
 doesn't carry the signature or the key.
 
-The fingerprint is a SHA-256 of attributes such as model, board, SoC, screen and rounded RAM and storage, mixed with
+The fingerprint is a SHA-256 of attributes such as model, board, SoC, panel size and rounded RAM and storage, mixed with
 the report time. It identifies a model and configuration, not one unit. The app adds no IMEI, serial number,
-advertising ID, phone number or location. Shop and customer details appear only if they are passed in. Android's app
-backup is turned off.
+advertising ID, phone number or location. Shop and customer details appear only if they are passed in.
+
+The app keeps the last finished run, carrier names included, so the results are still there if Android ends the app.
+It is deleted by "New check", and the last PDF stays until the next one is written. Android's app backup and
+phone-to-phone transfer are turned off for all of the app's files.
 
 ## Limits
 
@@ -143,7 +159,9 @@ backup is turned off.
   found.
 - The device age is a range at best, and often "can't tell". A factory reset removes the old installs that give the
   minimum.
-- The signature only detects edits to the grade, verdicts and measurements of a report the app still holds. A PDF
+- The signature only detects edits to the grade, verdicts and measurements (every raw value, chart sample, unit
+  and confidence level) of a report the app still holds. Finding texts are not signed. Reports signed by builds from
+  before 28 December 2026 no longer verify. A PDF
   can't be verified on its own yet, so treat one you are sent like any other PDF.
 - The signing key is self-asserted. There is no key attestation, so the signature doesn't prove who made a report.
 - Two phones of the same model, RAM and storage give the same hardware fingerprint, so a report can't be tied to one
@@ -151,7 +169,7 @@ backup is turned off.
 
 ## Tech
 
-Kotlin, Android SDK, Jetpack Compose (placeholder UI only), kotlinx.serialization, Android Keystore, `PdfDocument`,
+Kotlin, Android SDK, Jetpack Compose, kotlinx.serialization, Android Keystore, `PdfDocument`,
 [RootBeer](https://github.com/scottyab/rootbeer) (root heuristics). Tests use JUnit 4.
 
 ## Licence
