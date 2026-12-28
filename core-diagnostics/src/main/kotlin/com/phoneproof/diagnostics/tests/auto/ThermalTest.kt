@@ -3,15 +3,18 @@ package com.phoneproof.diagnostics.tests.auto
 import android.content.Context
 import android.os.Build
 import android.os.PowerManager
+import android.os.SystemClock
 import com.phoneproof.diagnostics.model.Category
 import com.phoneproof.diagnostics.model.DiagnosticTest
 import com.phoneproof.diagnostics.model.Finding
 import com.phoneproof.diagnostics.model.Measurement
 import com.phoneproof.diagnostics.model.MeasuredValue
 import com.phoneproof.diagnostics.model.Severity
+import com.phoneproof.diagnostics.model.SkipReason
 import com.phoneproof.diagnostics.model.TestContext
 import com.phoneproof.diagnostics.model.TestResult
 import com.phoneproof.diagnostics.util.Sysfs
+import com.phoneproof.diagnostics.util.isAppInForeground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -47,18 +50,25 @@ class ThermalTest(
         val temperatures = mutableListOf<Double>()
         val thermalStatuses = mutableListOf<Int>()
 
-        val startedAt = System.currentTimeMillis()
+        val startedAt = SystemClock.elapsedRealtime()
         var slice = 0
 
-        while (System.currentTimeMillis() - startedAt < durationMs) {
+        while (SystemClock.elapsedRealtime() - startedAt < durationMs) {
             val opsPerSecond = runLoadSlice(workers, SLICE_MS)
+            // Android slows an app that is off screen, which would read as throttling.
+            if (!isAppInForeground()) {
+                return@withContext TestResult.Skipped(
+                    SkipReason.PRECONDITION_NOT_MET,
+                    "The app left the screen during the load test. Run it again with the screen on.",
+                )
+            }
             throughput += opsPerSecond
 
             readThermalStatus(powerManager)?.let { thermalStatuses += it }
             readHottestZone()?.let { temperatures += it }
 
             slice++
-            val elapsed = System.currentTimeMillis() - startedAt
+            val elapsed = SystemClock.elapsedRealtime() - startedAt
             ctx.progress.update(
                 (elapsed.toFloat() / durationMs).coerceIn(0f, 1f),
                 "Holding load ${elapsed / 1000}s / ${durationMs / 1000}s",
@@ -103,7 +113,7 @@ class ThermalTest(
             }
 
             if (temperatures.isNotEmpty()) {
-                add(Measurement.number(KEY_PEAK_TEMP, "Peak SoC temperature", temperatures.max(), unit = "°C", expected = "under 45 °C"))
+                add(Measurement.number(KEY_PEAK_TEMP, "Peak SoC temperature", temperatures.max(), unit = "°C"))
                 add(Measurement.series(KEY_TEMP_SERIES, "Temperature over time", temperatures, unit = "°C"))
             } else {
                 add(
@@ -156,7 +166,7 @@ class ThermalTest(
                 if (peak > HOT_TEMP_C) {
                     add(
                         Finding(
-                            Severity.MINOR,
+                            Severity.INFO,
                             "SoC reached ${peak.toInt()} °C under load.",
                             KEY_PEAK_TEMP,
                         ),
@@ -189,12 +199,13 @@ class ThermalTest(
 
     /** Runs [workers] busy threads for [sliceMs] and returns aggregate operations per second. */
     private suspend fun runLoadSlice(workers: Int, sliceMs: Long): Double = coroutineScope {
-        val deadline = System.currentTimeMillis() + sliceMs
+        val startedAt = SystemClock.elapsedRealtime()
+        val deadline = startedAt + sliceMs
         val counts = (0 until workers).map {
             async(Dispatchers.Default) { burn(deadline) }
         }.awaitAll()
         val totalOps = counts.sum()
-        totalOps / (sliceMs / 1000.0)
+        totalOps / ((SystemClock.elapsedRealtime() - startedAt).coerceAtLeast(1) / 1000.0)
     }
 
     /**
@@ -205,7 +216,7 @@ class ThermalTest(
         var operations = 0.0
         var acc = 1.0
         var counter = 0L
-        while (System.currentTimeMillis() < deadlineMs) {
+        while (SystemClock.elapsedRealtime() < deadlineMs) {
             repeat(BATCH_SIZE) {
                 counter = counter * 6364136223846793005L + 1442695040888963407L
                 acc = (acc * 1.0000001 + (counter ushr 33).toDouble() * 1e-12) % 1_000_000.0
@@ -295,7 +306,7 @@ class ThermalTest(
         private const val SEVERE_THROTTLE_RATIO = 0.60
         private const val MODERATE_THROTTLE_RATIO = 0.80
         private const val RECOVERY_RATIO = 0.90
-        private const val HOT_TEMP_C = 45.0
+        private const val HOT_TEMP_C = 95.0
         private const val THERMAL_STATUS_SEVERE = 3
         private const val THERMAL_ROOT = "/sys/class/thermal"
 

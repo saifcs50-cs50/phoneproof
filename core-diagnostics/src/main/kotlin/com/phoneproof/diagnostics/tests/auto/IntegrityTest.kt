@@ -12,6 +12,7 @@ import com.phoneproof.diagnostics.util.SystemProps
 import com.phoneproof.diagnostics.util.Sysfs
 import com.scottyab.rootbeer.RootBeer
 import java.io.File
+import java.util.concurrent.TimeUnit
 
 /**
  * Bootloader lock state, root, and custom-ROM detection.
@@ -175,7 +176,11 @@ class IntegrityTest : DiagnosticTest {
             )
 
             else -> TestResult.Pass(
-                summary = "Bootloader locked, verified boot green, no evidence of root",
+                summary = if (boot.verifiedBootState == null) {
+                    "Bootloader locked, no evidence of root (verified boot state not readable)"
+                } else {
+                    "Bootloader locked, verified boot green, no evidence of root"
+                },
                 measurements = measurements,
                 findings = findings,
             )
@@ -199,13 +204,7 @@ class IntegrityTest : DiagnosticTest {
         val flashLocked = SystemProps.getOrNull("ro.boot.flash.locked")
         val vbmetaState = SystemProps.getOrNull("ro.boot.vbmeta.device_state")
 
-        val lockState = when {
-            flashLocked == "1" || vbmetaState.equals("locked", true) -> LockState.LOCKED
-            flashLocked == "0" || vbmetaState.equals("unlocked", true) -> LockState.UNLOCKED
-            verified.equals("green", true) -> LockState.LOCKED
-            verified != null && !verified.equals("green", true) -> LockState.UNLOCKED
-            else -> LockState.UNKNOWN
-        }
+        val lockState = lockStateOf(flashLocked, vbmetaState, verified)
 
         val note = when {
             flashLocked != null -> "ro.boot.flash.locked=$flashLocked"
@@ -257,9 +256,11 @@ class IntegrityTest : DiagnosticTest {
      */
     private fun canExecuteSu(): Boolean = runCatching {
         val process = ProcessBuilder("su", "-c", "id").redirectErrorStream(true).start()
-        val output = process.inputStream.bufferedReader().use { it.readText() }
+        // A root manager's permission prompt can leave su waiting forever.
+        val exited = process.waitFor(3, TimeUnit.SECONDS)
+        val isRoot = exited && process.inputStream.bufferedReader().use { it.readText() }.contains("uid=0")
         process.destroy()
-        output.contains("uid=0")
+        isRoot
     }.getOrDefault(false)
 
     // custom ROM
@@ -315,8 +316,6 @@ class IntegrityTest : DiagnosticTest {
             LockState.UNKNOWN -> "Could not be determined"
         }
     }
-
-    private enum class LockState { LOCKED, UNLOCKED, UNKNOWN }
 
     private data class RootState(val rooted: Boolean, val evidence: List<String>)
 

@@ -13,8 +13,10 @@ import com.phoneproof.diagnostics.model.TestResult
 import com.phoneproof.diagnostics.util.SystemProps
 import com.phoneproof.diagnostics.util.Sysfs
 import java.text.SimpleDateFormat
+import java.time.LocalDate
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Establishes what the phone claims to be. Purely informational (it never fails), but every other
@@ -154,20 +156,14 @@ class IdentityTest : DiagnosticTest {
 
     private fun securityPatchNote(): String? {
         val patch = Build.VERSION.SECURITY_PATCH.takeIf { !it.isNullOrBlank() } ?: return null
-        val parsed = runCatching {
-            SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(patch)
-        }.getOrNull() ?: return null
-        val monthsOld = ((System.currentTimeMillis() - parsed.time) / MILLIS_PER_MONTH).toInt()
-        return when {
-            monthsOld <= 6 -> "Current: patched within the last 6 months"
-            monthsOld <= 18 -> "$monthsOld months old"
-            else -> "$monthsOld months old: this device is no longer receiving updates"
-        }
+        return patchAgeNote(patch, LocalDate.now())
     }
 
     private fun formatDate(epochMs: Long): String =
         if (epochMs <= 0) "unknown"
-        else SimpleDateFormat("d MMM yyyy", Locale.US).format(Date(epochMs))
+        else SimpleDateFormat("d MMM yyyy", Locale.US)
+            .apply { timeZone = TimeZone.getTimeZone("UTC") }
+            .format(Date(epochMs))
 
     private data class StorageInfo(val total: Long, val free: Long)
 
@@ -198,6 +194,5 @@ class IdentityTest : DiagnosticTest {
         const val KEY_KERNEL = "identity.kernel"
         const val KEY_BUILD_DATE = "identity.build_date"
 
-        private const val MILLIS_PER_MONTH = 30L * 24 * 60 * 60 * 1000
     }
 }

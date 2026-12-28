@@ -13,6 +13,7 @@ import com.phoneproof.diagnostics.model.SkipReason
 import com.phoneproof.diagnostics.model.TestContext
 import com.phoneproof.diagnostics.model.TestResult
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
@@ -58,17 +59,19 @@ class StorageSpeedTest(
         try {
             ctx.progress.update(0.1f, "Sequential write")
             val writeMbps = measureSequentialWrite(file, payload) { fraction ->
+                ensureActive()
                 ctx.progress.update(0.1f + fraction * 0.35f, "Sequential write")
             }
 
             ctx.progress.update(0.5f, "Sequential read")
             val readMbps = measureSequentialRead(ctx, file) { fraction ->
+                ensureActive()
                 ctx.progress.update(0.5f + fraction * 0.25f, "Sequential read")
             }
             val readIsCacheInfluenced = looksCacheInfluenced(readMbps, writeMbps)
 
             ctx.progress.update(0.8f, "Random 4K access")
-            val random = measureRandomIo(file)
+            val random = measureRandomIo(file) { ensureActive() }
 
             ctx.progress.update(0.95f, "Cleaning up")
 
@@ -86,7 +89,13 @@ class StorageSpeedTest(
                         null
                     },
                 ),
-                Measurement.number(KEY_RANDOM_READ, "Random 4K read", random.readIops, unit = "IOPS"),
+                Measurement.number(
+                    KEY_RANDOM_READ,
+                    "Random 4K read",
+                    random.readIops,
+                    unit = "IOPS",
+                    note = "upper bound: reads may be served from RAM",
+                ),
                 Measurement.number(KEY_RANDOM_WRITE, "Random 4K write", random.writeIops, unit = "IOPS"),
                 Measurement.number(KEY_PAYLOAD_MB, "Test payload", payload / 1_000_000.0, unit = "MB"),
                 Measurement.number(KEY_FREE_GB, "Free space", free / 1_000_000_000.0, unit = "GB"),
@@ -94,7 +103,7 @@ class StorageSpeedTest(
 
             // Grading leans on the fsync'd write and random writes, which cannot be faked by the
             // page cache; the read figure is reported but never drives the verdict.
-            val tier = classify(writeMbps, readMbps, readIsCacheInfluenced)
+            val tier = classifyStorage(writeMbps)
 
             val findings = buildList {
                 if (writeMbps < SLOW_WRITE_MBPS) {
@@ -204,7 +213,7 @@ class StorageSpeedTest(
         return throughputMbps(total, nanos)
     }
 
-    private fun measureRandomIo(file: File): RandomIo {
+    private fun measureRandomIo(file: File, checkStop: () -> Unit): RandomIo {
         val length = file.length()
         if (length < RANDOM_BLOCK_BYTES * 2) return RandomIo(0.0, 0.0)
 
@@ -215,6 +224,7 @@ class StorageSpeedTest(
         val readNanos = measureNanoTime {
             RandomAccessFile(file, "r").use { raf ->
                 repeat(RANDOM_OPS) {
+                    checkStop()
                     raf.seek(random.nextLong(maxOffset) / RANDOM_BLOCK_BYTES * RANDOM_BLOCK_BYTES)
                     raf.read(buffer)
                 }
@@ -224,6 +234,7 @@ class StorageSpeedTest(
         val writeNanos = measureNanoTime {
             RandomAccessFile(file, "rw").use { raf ->
                 repeat(RANDOM_OPS) {
+                    checkStop()
                     raf.seek(random.nextLong(maxOffset) / RANDOM_BLOCK_BYTES * RANDOM_BLOCK_BYTES)
                     raf.write(buffer)
                 }
@@ -270,23 +281,6 @@ class StorageSpeedTest(
      */
     private fun looksCacheInfluenced(readMbps: Double, writeMbps: Double): Boolean =
         readMbps > CACHE_SUSPICION_MBPS && readMbps > writeMbps * CACHE_SUSPICION_RATIO
-
-    /**
-     * Describes the measured throughput without naming a storage technology.
-     *
-     * Android does not expose whether the phone has UFS or eMMC, so inferring "UFS 3.x" from a
-     * benchmark number would be a guess, and a budget phone writing 323 MB/s would be
-     * labelled a flagship. Only the measured performance is reported.
-     */
-    private fun classify(writeMbps: Double, readMbps: Double, readSuspect: Boolean): String {
-        val trustedRead = if (readSuspect) 0.0 else readMbps
-        return when {
-            writeMbps > 300 || trustedRead > 700 -> "Fast storage"
-            writeMbps > 150 || trustedRead > 400 -> "Mid-range storage"
-            writeMbps > 60 || trustedRead > 150 -> "Entry-level storage"
-            else -> "Slow storage"
-        }
-    }
 
     private fun throughputMbps(bytes: Long, nanos: Long): Double =
         if (nanos <= 0) 0.0 else bytes / 1_000_000.0 / (nanos / 1_000_000_000.0)
