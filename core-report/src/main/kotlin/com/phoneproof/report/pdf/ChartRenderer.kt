@@ -1,5 +1,6 @@
 package com.phoneproof.report.pdf
 
+import java.util.Locale
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -149,10 +150,10 @@ object ChartRenderer {
     }
 
     private fun formatCompact(value: Double): String = when {
-        value >= 1_000_000 -> "%.1fM".format(value / 1_000_000)
-        value >= 1_000 -> "%.0fk".format(value / 1_000)
-        value >= 10 -> "%.0f".format(value)
-        else -> "%.1f".format(value)
+        value >= 1_000_000 -> "%.1fM".format(Locale.US, value / 1_000_000)
+        value >= 1_000 -> "%.0fk".format(Locale.US, value / 1_000)
+        value >= 10 -> "%.0f".format(Locale.US, value)
+        else -> "%.1f".format(Locale.US, value)
     }
 
     private const val PLOT_PADDING_LEFT = 30f

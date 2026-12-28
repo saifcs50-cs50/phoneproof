@@ -1,5 +1,6 @@
 package com.phoneproof.report.security
 
+import java.util.Locale
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Build
@@ -76,5 +77,5 @@ object DeviceFingerprint {
     private fun sha256(input: String): String =
         MessageDigest.getInstance("SHA-256")
             .digest(input.toByteArray())
-            .joinToString("") { "%02x".format(it) }
+            .joinToString("") { "%02x".format(Locale.US, it) }
 }

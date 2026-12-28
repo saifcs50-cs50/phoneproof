@@ -641,8 +641,8 @@ class ReportPdfRenderer(private val context: Context) {
         val identity = report.run.record(IdentityTest.ID) ?: return ""
         return listOfNotNull(
             identity.text(IdentityTest.KEY_SOC),
-            identity.numeric(IdentityTest.KEY_RAM_GB)?.let { "%.0f GB RAM".format(it) },
-            identity.numeric(IdentityTest.KEY_STORAGE_TOTAL_GB)?.let { "%.0f GB storage".format(it) },
+            identity.numeric(IdentityTest.KEY_RAM_GB)?.let { "%.0f GB RAM".format(Locale.US, it) },
+            identity.numeric(IdentityTest.KEY_STORAGE_TOTAL_GB)?.let { "%.0f GB storage".format(Locale.US, it) },
             identity.text(IdentityTest.KEY_ANDROID_VERSION)?.let { "Android $it" },
         ).joinToString("  ·  ")
     }

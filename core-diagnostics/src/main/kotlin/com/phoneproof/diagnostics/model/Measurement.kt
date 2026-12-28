@@ -1,5 +1,6 @@
 package com.phoneproof.diagnostics.model
 
+import java.util.Locale
 import kotlinx.serialization.Serializable
 
 /**
@@ -81,7 +82,7 @@ sealed interface MeasuredValue {
     data class Num(val value: Double) : MeasuredValue {
         override val display: String
             get() = if (value == value.toLong().toDouble()) value.toLong().toString()
-            else String.format("%.2f", value)
+            else String.format(Locale.US, "%.2f", value)
     }
 
     @Serializable
@@ -106,7 +107,7 @@ sealed interface MeasuredValue {
             get() = if (values.isEmpty()) "no samples"
             else "${values.size} samples (min ${fmt(values.min())}, max ${fmt(values.max())})"
 
-        private fun fmt(v: Double) = String.format("%.1f", v)
+        private fun fmt(v: Double) = String.format(Locale.US, "%.1f", v)
     }
 
     /** Ordered label/value pairs, e.g. per-camera or per-mic breakdowns. */

@@ -1,5 +1,6 @@
 package com.phoneproof.diagnostics.tests.auto
 
+import java.util.Locale
 import android.app.ActivityManager
 import android.content.Context
 import android.os.Environment
@@ -288,7 +289,7 @@ class StorageSpeedTest(
     private fun iops(operations: Int, nanos: Long): Double =
         if (nanos <= 0) 0.0 else operations / (nanos / 1_000_000_000.0)
 
-    private fun format(value: Double) = String.format("%.1f", value)
+    private fun format(value: Double) = String.format(Locale.US, "%.1f", value)
 
     private data class RandomIo(val readIops: Double, val writeIops: Double)
 

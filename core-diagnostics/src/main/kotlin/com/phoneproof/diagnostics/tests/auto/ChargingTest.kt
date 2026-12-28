@@ -1,5 +1,6 @@
 package com.phoneproof.diagnostics.tests.auto
 
+import java.util.Locale
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
@@ -173,7 +174,7 @@ class ChargingTest : DiagnosticTest {
         ctx.app.packageManager.hasSystemFeature("android.hardware.wifi") &&
             ctx.app.packageManager.hasSystemFeature(FEATURE_WIRELESS_CHARGING)
 
-    private fun format(value: Double) = String.format("%.1f", value)
+    private fun format(value: Double) = String.format(Locale.US, "%.1f", value)
 
     companion object {
         const val ID = "battery.charging"
