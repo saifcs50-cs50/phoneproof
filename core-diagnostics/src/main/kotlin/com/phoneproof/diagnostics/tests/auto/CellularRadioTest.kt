@@ -17,6 +17,7 @@ import com.phoneproof.diagnostics.model.Finding
 import com.phoneproof.diagnostics.model.Measurement
 import com.phoneproof.diagnostics.model.MeasuredValue
 import com.phoneproof.diagnostics.model.Severity
+import com.phoneproof.diagnostics.model.SkipReason
 import com.phoneproof.diagnostics.model.TestContext
 import com.phoneproof.diagnostics.model.TestResult
 
@@ -132,13 +133,21 @@ class CellularRadioTest : DiagnosticTest {
 
         ctx.progress.update(1f, "Radio checked")
 
+        // An eSIM-only phone reports the empty tray as absent while a subscription is active.
+        if (telephony.simState == TelephonyManager.SIM_STATE_ABSENT && subscriptions.isEmpty()) {
+            return TestResult.Skipped(
+                SkipReason.PRECONDITION_NOT_MET,
+                "No SIM inserted. Insert one and re-run to test the radio.",
+            )
+        }
+
         val findings = buildList {
-            if (telephony.simState == TelephonyManager.SIM_STATE_ABSENT) {
+            if (telephony.simState in SIM_FAULT_STATES) {
                 add(
                     Finding(
-                        Severity.INFO,
-                        "No SIM inserted, so network registration, bands and calling could not be " +
-                            "verified. Insert a SIM to test the radio properly.",
+                        Severity.MINOR,
+                        "The SIM could not be used ($simState). Try a known-good SIM before " +
+                            "trusting the card slot.",
                         KEY_SIM_STATE,
                     ),
                 )
@@ -183,6 +192,12 @@ class CellularRadioTest : DiagnosticTest {
             else -> TestResult.Pass(summary, measurements, findings)
         }
     }
+
+    private val SIM_FAULT_STATES = setOf(
+        TelephonyManager.SIM_STATE_PERM_DISABLED,
+        TelephonyManager.SIM_STATE_CARD_IO_ERROR,
+        TelephonyManager.SIM_STATE_CARD_RESTRICTED,
+    )
 
     private fun readSubscriptions(ctx: TestContext): List<SubscriptionSummary> = runCatching {
         val manager = ctx.app.getSystemService(Context.TELEPHONY_SUBSCRIPTION_SERVICE)

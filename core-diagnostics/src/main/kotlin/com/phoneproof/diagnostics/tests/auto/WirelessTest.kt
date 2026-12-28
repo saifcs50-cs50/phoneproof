@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.content.pm.PackageManager
+import android.location.LocationManager
 import android.net.wifi.WifiManager
 import android.nfc.NfcAdapter
 import android.os.Build
@@ -13,6 +14,7 @@ import com.phoneproof.diagnostics.model.DiagnosticTest
 import com.phoneproof.diagnostics.model.Finding
 import com.phoneproof.diagnostics.model.Measurement
 import com.phoneproof.diagnostics.model.Severity
+import com.phoneproof.diagnostics.model.SkipReason
 import com.phoneproof.diagnostics.model.TestContext
 import com.phoneproof.diagnostics.model.TestResult
 import kotlinx.coroutines.delay
@@ -32,7 +34,7 @@ class WirelessTest : DiagnosticTest {
 
     override val requiredPermissions: List<String>
         get() = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            listOf(Manifest.permission.BLUETOOTH_SCAN)
+            listOf(Manifest.permission.BLUETOOTH_CONNECT)
         } else {
             emptyList()
         }
@@ -63,27 +65,23 @@ class WirelessTest : DiagnosticTest {
                 add(Measurement.flag(KEY_WIFI_24, "2.4 GHz supported", state.band24))
                 add(Measurement.flag(KEY_WIFI_5, "5 GHz supported", state.band5))
                 add(Measurement.flag(KEY_WIFI_6, "6 GHz supported", state.band6))
-                add(
-                    Measurement.count(
-                        KEY_WIFI_NETWORKS,
-                        "Networks visible",
-                        state.visibleNetworks.toLong(),
-                        expected = "at least one in a populated area",
-                    ),
-                )
+                state.visibleNetworks?.let {
+                    add(
+                        Measurement.count(
+                            KEY_WIFI_NETWORKS,
+                            "Networks visible",
+                            it.toLong(),
+                            expected = "at least one in a populated area",
+                        ),
+                    )
+                }
             }
 
             add(Measurement.flag(KEY_BT_PRESENT, "Bluetooth hardware", hasBluetooth, expected = "Yes"))
             bluetooth?.let { state ->
                 add(Measurement.flag(KEY_BT_ENABLED, "Bluetooth enabled", state.enabled))
                 add(Measurement.flag(KEY_BT_LE, "Bluetooth LE", pm.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE)))
-                add(
-                    Measurement.count(
-                        KEY_BT_DEVICES,
-                        "Paired devices",
-                        state.pairedDevices.toLong(),
-                    ),
-                )
+                state.pairedDevices?.let { add(Measurement.count(KEY_BT_DEVICES, "Paired devices", it.toLong())) }
             }
 
             add(Measurement.flag(KEY_NFC_PRESENT, "NFC hardware", hasNfc))
@@ -91,6 +89,14 @@ class WirelessTest : DiagnosticTest {
         }
 
         ctx.progress.update(1f, "Wireless checked")
+
+        // With both radios off nothing was exercised, so there is nothing to pass.
+        if (hasWifi && hasBluetooth && wifi?.enabled == false && bluetooth?.enabled == false) {
+            return TestResult.Skipped(
+                SkipReason.PRECONDITION_NOT_MET,
+                "Wi-Fi and Bluetooth are both switched off. Turn them on and re-run.",
+            )
+        }
 
         val findings = buildList {
             if (!hasWifi) {
@@ -144,9 +150,21 @@ class WirelessTest : DiagnosticTest {
         }
 
         val summary = buildString {
-            append(if (wifi?.enabled == true) "Wi-Fi ${wifi.visibleNetworks} networks" else "Wi-Fi off")
+            append(
+                when {
+                    wifi == null -> "Wi-Fi not readable"
+                    !wifi.enabled -> "Wi-Fi off"
+                    else -> wifi.visibleNetworks?.let { "Wi-Fi $it networks" } ?: "Wi-Fi on"
+                },
+            )
             append(" · ")
-            append(if (bluetooth?.enabled == true) "BT ${bluetooth.pairedDevices} devices" else "BT off")
+            append(
+                when {
+                    bluetooth == null -> "BT not readable"
+                    !bluetooth.enabled -> "BT off"
+                    else -> bluetooth.pairedDevices?.let { "BT $it devices" } ?: "BT on"
+                },
+            )
             append(" · ")
             append(if (hasNfc) "NFC present" else "no NFC")
         }
@@ -166,7 +184,7 @@ class WirelessTest : DiagnosticTest {
         val manager = ctx.app.applicationContext
             .getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return null
 
-        val enabled = runCatching { manager.isWifiEnabled }.getOrDefault(false)
+        val enabled = runCatching { manager.isWifiEnabled }.getOrNull() ?: return null
 
         // A scan needs location permission on every modern release. If it is declined we still
         // report band capability, which needs no permission at all.
@@ -176,14 +194,16 @@ class WirelessTest : DiagnosticTest {
                     Manifest.permission.ACCESS_FINE_LOCATION,
                     "Android requires location permission to list nearby Wi-Fi networks.",
                 )
-            if (granted) {
+            // Without the permission, or with Location off, Android hands back an empty list that
+            // says nothing about the radio.
+            if (granted && isLocationOn(ctx)) {
                 delay(WIFI_SETTLE_MS)
-                runCatching { @Suppress("MissingPermission") manager.scanResults.size }.getOrDefault(0)
+                runCatching { @Suppress("MissingPermission") manager.scanResults.size }.getOrNull()
             } else {
-                0
+                null
             }
         } else {
-            0
+            null
         }
 
         return WifiState(
@@ -195,18 +215,28 @@ class WirelessTest : DiagnosticTest {
         )
     }
 
+    private fun isLocationOn(ctx: TestContext): Boolean = runCatching {
+        val manager = ctx.app.getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            manager.isLocationEnabled
+        } else {
+            manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+        }
+    }.getOrDefault(false)
+
     private suspend fun readBluetooth(ctx: TestContext): BluetoothState? {
         val manager = ctx.app.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager
             ?: return null
         val adapter: BluetoothAdapter = manager.adapter ?: return null
 
-        val enabled = runCatching { adapter.isEnabled }.getOrDefault(false)
-        if (!enabled) return BluetoothState(enabled = false, pairedDevices = 0)
+        val enabled = runCatching { adapter.isEnabled }.getOrNull() ?: return null
+        if (!enabled) return BluetoothState(enabled = false, pairedDevices = null)
 
         // Bonded devices are proof the radio has worked; a live discovery needs a callback receiver
         // and user-visible time, so paired history is the cheaper and equally valid signal here.
         val bonded = runCatching { @Suppress("MissingPermission") adapter.bondedDevices.size }
-            .getOrDefault(0)
+            .getOrNull()
 
         return BluetoothState(enabled = true, pairedDevices = bonded)
     }
@@ -220,10 +250,10 @@ class WirelessTest : DiagnosticTest {
         val band24: Boolean,
         val band5: Boolean,
         val band6: Boolean,
-        val visibleNetworks: Int,
+        val visibleNetworks: Int?,
     )
 
-    private data class BluetoothState(val enabled: Boolean, val pairedDevices: Int)
+    private data class BluetoothState(val enabled: Boolean, val pairedDevices: Int?)
 
     companion object {
         const val ID = "connectivity.wireless"

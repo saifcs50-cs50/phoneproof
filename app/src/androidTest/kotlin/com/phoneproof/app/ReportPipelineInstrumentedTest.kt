@@ -43,7 +43,6 @@ class ReportPipelineInstrumentedTest {
         android.Manifest.permission.READ_PHONE_STATE,
         android.Manifest.permission.ACCESS_FINE_LOCATION,
         android.Manifest.permission.ACCESS_COARSE_LOCATION,
-        android.Manifest.permission.BLUETOOTH_SCAN,
         android.Manifest.permission.BLUETOOTH_CONNECT,
     )
 

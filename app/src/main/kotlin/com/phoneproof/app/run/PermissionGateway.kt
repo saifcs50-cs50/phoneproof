@@ -70,13 +70,12 @@ class PermissionGateway(private val isGrantedNow: (String) -> Boolean) : Permiss
         /** Permissions Android expects, or the check needs, in the same dialog. */
         private val COMPANIONS = mapOf(
             Manifest.permission.ACCESS_FINE_LOCATION to listOf(Manifest.permission.ACCESS_COARSE_LOCATION),
-            Manifest.permission.BLUETOOTH_SCAN to listOf(Manifest.permission.BLUETOOTH_CONNECT),
         )
 
         fun accessNameFor(permission: String): String = when (permission) {
             Manifest.permission.READ_PHONE_STATE -> "phone access"
             Manifest.permission.ACCESS_FINE_LOCATION -> "location"
-            Manifest.permission.BLUETOOTH_SCAN -> "nearby devices"
+            Manifest.permission.BLUETOOTH_CONNECT -> "nearby devices"
             else -> permission.substringAfterLast('.').lowercase().replace('_', ' ')
         }
     }

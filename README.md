@@ -116,7 +116,7 @@ question. Saying no skips that check and the run carries on; the app doesn't ask
 |---|---|
 | `READ_PHONE_STATE` | Cellular test: SIM slot count and state, carrier name per slot. The app never reads your phone number or contacts |
 | `ACCESS_FINE_LOCATION` | GPS test (satellite fix), and Android requires it to read cell bands and list Wi-Fi networks. Position is measured on the device and is not written into the report; only fix time, satellite counts and accuracy are |
-| `BLUETOOTH_SCAN`, `BLUETOOTH_CONNECT` | Wireless test: counts paired devices to show the radio works. Names are not recorded |
+| `BLUETOOTH_CONNECT` (`BLUETOOTH` on Android 8-11) | Wireless test: counts paired devices to show the radio works. Names are not recorded |
 | `ACCESS_WIFI_STATE` | Wireless test: reads the number of visible networks |
 | `NFC` | Wireless test: checks whether NFC is present and switched on |
 | `ACCESS_COARSE_LOCATION` | Nothing directly. Android 12 and later ignore a request for precise location unless this is requested with it |
