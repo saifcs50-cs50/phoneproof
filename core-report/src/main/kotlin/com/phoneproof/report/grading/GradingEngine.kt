@@ -8,7 +8,6 @@ import com.phoneproof.diagnostics.model.TestRecord
 import com.phoneproof.diagnostics.model.TestResult
 import com.phoneproof.diagnostics.tests.auto.BatteryHealthTest
 import com.phoneproof.diagnostics.tests.auto.IntegrityTest
-import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -44,7 +43,8 @@ class GradingEngine(private val config: GradingConfig = GradingConfig.DEFAULT) {
 
         val confidence = computeConfidence(categoryScores)
 
-        var grade = Grade.forScore(rawScore)
+        // Graded from the rounded figure, so a printed 80 never sits beside the grade for 79.
+        var grade = Grade.forScore(Math.round(rawScore).toDouble())
         var cappedBy: String? = null
 
         config.capFor(confidence)?.let { cap ->
@@ -77,7 +77,8 @@ class GradingEngine(private val config: GradingConfig = GradingConfig.DEFAULT) {
         if (records.isEmpty() && weight <= 0) return null
 
         val executed = records.filter { it.didExecute }
-        val deductions = records.flatMap(::deductionsFor)
+        // A category that carries no weight cannot lower the grade, so it must not be listed as if it had.
+        val deductions = if (weight > 0) records.flatMap(::deductionsFor) else emptyList()
         val score = (100.0 - deductions.sumOf { it.points }).coerceIn(0.0, 100.0)
 
         return CategoryScore(
@@ -86,6 +87,7 @@ class GradingEngine(private val config: GradingConfig = GradingConfig.DEFAULT) {
             weight = weight,
             deductions = deductions,
             hasEvidence = executed.isNotEmpty(),
+            coverage = coverageOf(records, executed),
         )
     }
 
@@ -174,11 +176,17 @@ class GradingEngine(private val config: GradingConfig = GradingConfig.DEFAULT) {
         }
     }
 
+    /** How much of a category's evidence was collected, with the checks that matter most counting most. */
+    private fun coverageOf(records: List<TestRecord>, executed: List<TestRecord>): Double {
+        val total = records.sumOf { config.coverageShareFor(it.testId) }
+        return if (total <= 0) 0.0 else executed.sumOf { config.coverageShareFor(it.testId) } / total
+    }
+
     /** Share of total configured weight that is backed by tests which actually executed. */
     private fun computeConfidence(scores: List<CategoryScore>): Double {
         val totalWeight = scores.sumOf { it.weight }
         if (totalWeight <= 0) return 0.0
-        val evidencedWeight = scores.filter { it.hasEvidence }.sumOf { it.weight }
+        val evidencedWeight = scores.sumOf { it.weight * it.coverage }
         return (evidencedWeight / totalWeight).coerceIn(0.0, 1.0)
     }
 

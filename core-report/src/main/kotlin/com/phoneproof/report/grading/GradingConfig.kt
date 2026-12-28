@@ -3,6 +3,8 @@ package com.phoneproof.report.grading
 import com.phoneproof.diagnostics.model.Category
 import com.phoneproof.diagnostics.model.MeasurementConfidence
 import com.phoneproof.diagnostics.model.Severity
+import com.phoneproof.diagnostics.tests.auto.BatteryHealthTest
+import com.phoneproof.diagnostics.tests.auto.IntegrityTest
 import kotlinx.serialization.Serializable
 
 /**
@@ -33,6 +35,13 @@ data class GradingConfig(
      * appears in the report, it just does not cost the seller money.
      */
     val confidenceDeductionFactors: Map<MeasurementConfidence, Double> = DEFAULT_CONFIDENCE_FACTORS,
+    /**
+     * How much each check counts toward its own category's coverage; 1 when not listed.
+     *
+     * Battery health and the bootloader/root check carry their categories. Without this, a charging
+     * reading would make an unmeasured battery look covered.
+     */
+    val coverageShares: Map<String, Double> = DEFAULT_COVERAGE_SHARES,
     /** A single critical integrity finding forces the report to fail outright. */
     val integrityFailureIsFatal: Boolean = true,
 ) {
@@ -44,6 +53,8 @@ data class GradingConfig(
     fun deductionFactorFor(confidence: MeasurementConfidence): Double =
         confidenceDeductionFactors[confidence] ?: 1.0
 
+    fun coverageShareFor(testId: String): Double = coverageShares[testId] ?: 1.0
+
     /** The best grade this run is allowed to claim given how much of it actually ran. */
     fun capFor(confidence: Double): ConfidenceCap? =
         confidenceCaps.sortedBy { it.minimumConfidence }
@@ -51,14 +62,20 @@ data class GradingConfig(
 
     companion object {
         /**
-         * Boundaries come from the coverage arithmetic: the
-         * automatic-only suite covers 69% of the weighted checks, so the middle rung sits at 0.65
-         * to let a clean quick run reach B while still denying it an A.
+         * Boundaries come from the coverage arithmetic. The automatic checks cover 69% of the
+         * weight. A healthy phone tested off its charger, with no SIM, no GPS or heat check and no
+         * catalogue row, still covers 55%, and must be able to reach B. Without a battery health
+         * figure (54%) or a bootloader reading (52%) the best is C, so the middle rung sits between.
          */
         val DEFAULT_CONFIDENCE_CAPS: List<ConfidenceCap> = listOf(
-            ConfidenceCap(minimumConfidence = 0.45, maxGrade = Grade.D),
-            ConfidenceCap(minimumConfidence = 0.65, maxGrade = Grade.C),
+            ConfidenceCap(minimumConfidence = 0.35, maxGrade = Grade.D),
+            ConfidenceCap(minimumConfidence = 0.54, maxGrade = Grade.C),
             ConfidenceCap(minimumConfidence = 0.85, maxGrade = Grade.B),
+        )
+
+        val DEFAULT_COVERAGE_SHARES: Map<String, Double> = mapOf(
+            BatteryHealthTest.ID to 6.0,
+            IntegrityTest.ID to 6.0,
         )
 
         /**

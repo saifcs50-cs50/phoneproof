@@ -52,6 +52,8 @@ data class CategoryScore(
     val deductions: List<Deduction>,
     /** False when no test in this category produced evidence. */
     val hasEvidence: Boolean,
+    /** 0 to 1: how much of this category's evidence was collected. Below 1 when a check did not run. */
+    val coverage: Double = if (hasEvidence) 1.0 else 0.0,
 ) {
     val weightedContribution: Double get() = score * weight
 }

@@ -357,6 +357,80 @@ class GradingEngineTest {
     // helpers
 
     /** A complete run where every category passes except battery, which is supplied by the caller. */
+    @Test
+    fun `device age never appears as something that lowered the grade`() {
+        val age = passRecord("identity.device_age", Category.IDENTITY).copy(
+            result = TestResult.Warn(
+                summary = "At least 4 years",
+                measurements = listOf(Measurement.flag("age.old", "Old", true)),
+                findings = listOf(Finding(Severity.MINOR, "In use for at least 4 years")),
+            ),
+        )
+
+        assertEquals(emptyList<Deduction>(), engine.grade(runOf(age, passRecord("a", Category.BATTERY))).deductions)
+    }
+
+    @Test
+    fun `an unmeasured battery lowers coverage even when the charging check ran`() {
+        val covered = engine.grade(automaticRun())
+        val unmeasured = engine.grade(automaticRun("battery.health"))
+
+        assertTrue(unmeasured.confidence < covered.confidence)
+        assertEquals(Grade.C, unmeasured.grade)
+    }
+
+    @Test
+    fun `an unmeasured bootloader caps the grade at C`() {
+        assertEquals(Grade.C, engine.grade(automaticRun("integrity.bootloader_root")).grade)
+    }
+
+    @Test
+    fun `a healthy phone off its charger, with no SIM, GPS or catalogue row, can still reach B`() {
+        val run = automaticRun(
+            "battery.charging", "connectivity.cellular", "connectivity.gps", "integrity.counterfeit",
+            "performance.thermal",
+        )
+
+        assertEquals(Grade.B, engine.grade(run).grade)
+    }
+
+    @Test
+    fun `the grade follows the score that is printed`() {
+        // 100 - 20.3 is 79.7, which every screen prints as 80.
+        val config = GradingConfig(
+            categoryWeights = mapOf(Category.INTEGRITY to 1.0),
+            severityPoints = mapOf(Severity.MINOR to 20.3),
+        )
+        val run = runOf(integrityFailure(Severity.MINOR))
+
+        val result = GradingEngine(config).grade(run)
+
+        assertEquals(80, Math.round(result.score).toInt())
+        assertEquals(Grade.B, result.grade)
+    }
+
+    /** Every automatic check, with the named ones skipped. */
+    private fun automaticRun(vararg skipped: String): DiagnosticRun {
+        val checks = listOf(
+            "integrity.bootloader_root" to Category.INTEGRITY,
+            "integrity.counterfeit" to Category.INTEGRITY,
+            "battery.health" to Category.BATTERY,
+            "battery.charging" to Category.BATTERY,
+            "display.capability" to Category.DISPLAY,
+            "connectivity.cellular" to Category.CONNECTIVITY,
+            "connectivity.wireless" to Category.CONNECTIVITY,
+            "connectivity.gps" to Category.CONNECTIVITY,
+            "performance.storage_speed" to Category.PERFORMANCE,
+            "performance.thermal" to Category.PERFORMANCE,
+            "sensors.inventory" to Category.SENSORS,
+        )
+        return runOf(
+            *checks.map { (id, category) ->
+                if (id in skipped) skippedRecord(id, category) else passRecord(id, category)
+            }.toTypedArray(),
+        )
+    }
+
     private fun fullRunWithBattery(battery: TestRecord) = runOf(
         passRecord("integrity.bootloader_root", Category.INTEGRITY),
         battery,

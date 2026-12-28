@@ -154,8 +154,8 @@ private fun summaryOf(run: DiagnosticRun, grade: GradeResult) = RunSummary(
     totalCount = run.records.size,
     capReason = grade.cappedBy,
     notCovered = grade.categoryScores
-        .filter { it.weight > 0 && !it.hasEvidence }
-        .map { it.category.displayName },
+        .filter { it.weight > 0 && it.coverage < 1.0 }
+        .map { if (it.hasEvidence) "${it.category.displayName} (partly)" else it.category.displayName },
 )
 
 private fun DiagnosticTest.accessName(): String? =
