@@ -1,5 +1,11 @@
 package com.phoneproof.diagnostics.tests.auto
 
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
+import com.phoneproof.diagnostics.util.isAppInForeground
+import com.phoneproof.diagnostics.model.MeasurementConfidence
+import android.os.SystemClock
 import android.Manifest
 import android.content.Context
 import android.location.GnssStatus
@@ -57,20 +63,41 @@ class GpsTest : DiagnosticTest {
 
         ctx.progress.update(0.05f, "Waiting for satellites (best near a window)")
 
-        val outcome = withTimeoutOrNull(FIX_TIMEOUT_MS) {
-            acquireFix(ctx, manager)
+        // Kept outside the timed block so a timeout can still say what the antenna saw.
+        val sky = SkyView()
+        var leftScreen = false
+        val outcome = coroutineScope {
+            val watcher = launch {
+                while (true) {
+                    if (!isAppInForeground()) leftScreen = true
+                    delay(1_000L)
+                }
+            }
+            withTimeoutOrNull(FIX_TIMEOUT_MS) { acquireFix(ctx, manager, sky) }
+                .also { watcher.cancel() }
+        }
+
+        // Android holds back location updates from an app that is off screen.
+        if (outcome == null && leftScreen) {
+            return TestResult.Skipped(
+                SkipReason.PRECONDITION_NOT_MET,
+                "The app left the screen while waiting for satellites. Run it again with the screen on.",
+            )
         }
 
         if (outcome == null) {
-            return TestResult.Fail(
+            return TestResult.Warn(
                 summary = "No fix within ${FIX_TIMEOUT_MS / 1000} seconds",
                 measurements = listOf(
-                    Measurement.flag(KEY_FIX_ACQUIRED, "Fix acquired", false, expected = "Yes"),
+                    Measurement.flag(KEY_FIX_ACQUIRED, "Fix acquired", false, expected = "Yes")
+                        .copy(confidence = MeasurementConfidence.LOW),
+                    Measurement.count(KEY_SATELLITES_SEEN, "Satellites visible", sky.seen.toLong()),
+                    Measurement.count(KEY_SATELLITES_USED, "Satellites used", sky.used.toLong()),
                     Measurement.count(KEY_TIMEOUT, "Search time", FIX_TIMEOUT_MS / 1000, unit = "s"),
                 ),
                 findings = listOf(
                     Finding(
-                        Severity.MAJOR,
+                        Severity.MINOR,
                         "GPS did not acquire a fix in ${FIX_TIMEOUT_MS / 1000} seconds. Retry outdoors " +
                             "before concluding, but indoors-only failure plus a low satellite count " +
                             "usually means antenna damage.",
@@ -141,27 +168,25 @@ class GpsTest : DiagnosticTest {
         }
     }
 
-    private suspend fun acquireFix(ctx: TestContext, manager: LocationManager): FixOutcome =
+    private suspend fun acquireFix(ctx: TestContext, manager: LocationManager, sky: SkyView): FixOutcome =
         withContext(Dispatchers.Main) {
             suspendCancellableCoroutine { continuation ->
-                val startedAt = System.currentTimeMillis()
-                var satellitesSeen = 0
-                var satellitesUsed = 0
+                val startedAt = SystemClock.elapsedRealtime()
                 val constellations = LinkedHashSet<String>()
 
                 val gnssCallback = object : GnssStatus.Callback() {
                     override fun onSatelliteStatusChanged(status: GnssStatus) {
-                        satellitesSeen = status.satelliteCount
+                        sky.seen = status.satelliteCount
                         var used = 0
                         for (index in 0 until status.satelliteCount) {
                             if (status.usedInFix(index)) used++
                             constellations += constellationName(status.getConstellationType(index))
                         }
-                        satellitesUsed = used
-                        val elapsed = System.currentTimeMillis() - startedAt
+                        sky.used = used
+                        val elapsed = SystemClock.elapsedRealtime() - startedAt
                         ctx.progress.update(
                             (elapsed.toFloat() / FIX_TIMEOUT_MS).coerceIn(0f, 0.95f),
-                            "$satellitesSeen satellites visible, $used used",
+                            "${sky.seen} satellites visible, $used used",
                         )
                     }
                 }
@@ -172,9 +197,9 @@ class GpsTest : DiagnosticTest {
                         cleanup()
                         continuation.resume(
                             FixOutcome(
-                                timeToFixMs = System.currentTimeMillis() - startedAt,
-                                satellitesUsed = satellitesUsed,
-                                satellitesSeen = satellitesSeen,
+                                timeToFixMs = SystemClock.elapsedRealtime() - startedAt,
+                                satellitesUsed = sky.used,
+                                satellitesSeen = sky.seen,
                                 accuracyMeters = location.accuracy.takeIf { it > 0 },
                                 constellations = constellations.toList(),
                             ),
@@ -226,6 +251,8 @@ class GpsTest : DiagnosticTest {
         GnssStatus.CONSTELLATION_SBAS -> "SBAS"
         else -> "Other"
     }
+
+    private class SkyView(var seen: Int = 0, var used: Int = 0)
 
     private data class FixOutcome(
         val timeToFixMs: Long,

@@ -1,6 +1,6 @@
 package com.phoneproof.diagnostics.tests.auto
 
-import android.app.ActivityManager
+import com.phoneproof.diagnostics.util.isAppInForeground
 import android.content.Context
 import android.hardware.display.DisplayManager
 import android.os.Build
@@ -53,7 +53,9 @@ class DisplayCapabilityTest : DiagnosticTest {
 
         ctx.progress.update(0.35f, "Measuring real frame timing")
         val measuredHz = measureRefreshRate()
-        val foreground = isForeground(ctx.app)
+        val foreground = isAppInForeground()
+        // An adaptive panel can drop its mode while sampling, so judge against the lower of the two.
+        val judgedHz = minOf(activeModeHz, display.mode?.refreshRate ?: activeModeHz)
 
         val hdrLabel = describeHdr(display)
         val diagonalInches = estimateDiagonalInches(metrics)
@@ -113,7 +115,7 @@ class DisplayCapabilityTest : DiagnosticTest {
 
         val findings = buildList {
             if (measuredHz != null && advertisedMaxHz > LOW_REFRESH_CEILING) {
-                val ratio = measuredHz / activeModeHz
+                val ratio = measuredHz / judgedHz
                 if (ratio < REFRESH_SHORTFALL_RATIO) {
                     // Choreographer only reports true panel vsync when this app owns a visible
                     // window. In the background the compositor clocks callbacks at 60 Hz on a
@@ -124,7 +126,7 @@ class DisplayCapabilityTest : DiagnosticTest {
                             Finding(
                                 Severity.MAJOR,
                                 "Panel delivered only ${measuredHz.roundToInt()} Hz while the system " +
-                                    "is set to ${activeModeHz.roundToInt()} Hz. A replacement panel " +
+                                    "is set to ${judgedHz.roundToInt()} Hz. A replacement panel " +
                                     "that cannot sustain the original refresh rate is the usual cause.",
                                 KEY_MEASURED_HZ,
                             )
@@ -204,18 +206,6 @@ class DisplayCapabilityTest : DiagnosticTest {
         val median = intervals[intervals.size / 2]
         return 1_000_000_000.0 / median
     }
-
-    /**
-     * True when this process owns a visible window.
-     *
-     * The refresh-rate comparison is only meaningful in the foreground, so this decides whether a
-     * shortfall is evidence about the panel or an artefact of how the test was invoked.
-     */
-    private fun isForeground(context: Context): Boolean = runCatching {
-        val state = ActivityManager.RunningAppProcessInfo()
-        ActivityManager.getMyMemoryState(state)
-        state.importance <= ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-    }.getOrDefault(false)
 
     private fun describeHdr(display: Display): String {
         val capabilities = runCatching { display.hdrCapabilities }.getOrNull()
